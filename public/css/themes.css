@@ -1,0 +1,27 @@
+/* Light Mode */
+[data-theme='light'], :root {
+    --color-primary: #4f46e5; /* Indigo 600 */
+    --color-primary-hover: #4338ca;
+    --color-bg: #ffffff;
+    --color-bg-alt: #f8fafc; /* Gray 50 */
+    --color-text: #111827; /* Gray 900 */
+    --color-text-muted: #64748b; /* Slate 500 */
+    --color-border: #e2e8f0; /* Gray 200 */
+    --color-card: #ffffff;
+    --color-card-border: #e2e8f0;
+    --shadow-soft: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+/* Dark Mode */
+[data-theme='dark'] {
+    --color-primary: #6366f1; /* Indigo 500 */
+    --color-primary-hover: #818cf8;
+    --color-bg: #020617; /* Slate 950 */
+    --color-bg-alt: #0f172a; /* Slate 900 */
+    --color-text: #f1f5f9; /* Slate 100 */
+    --color-text-muted: #94a3b8; /* Slate 400 */
+    --color-border: #1e293b; /* Slate 800 */
+    --color-card: #0f172a; /* Slate 900 */
+    --color-card-border: #1e293b;
+    --shadow-soft: 0 10px 15px -3px rgb(0 0 0 / 0.5);
+}

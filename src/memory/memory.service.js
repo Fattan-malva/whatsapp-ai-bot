@@ -86,7 +86,8 @@ function addToHistory(
 
     memory.history.push({
         role,
-        content
+        content,
+        timestamp: new Date().toISOString()
     });
 
     if (

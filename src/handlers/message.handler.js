@@ -1,5 +1,7 @@
 const callAI =
     require('../services/ai.service');
+const fs = require('fs-extra');
+const path = require('path');
 
 const {
     clearMemory,
@@ -53,24 +55,17 @@ async function handleMessage(message) {
 
         // FIRST CHAT
         if (isFirstChat(sender)) {
+            let welcomeMsg = `👋 Halo kak, selamat datang!\n\nSaya CS Assistant yang siap membantu 😊`;
+            try {
+                const settings = await fs.readJson(path.join(__dirname, '../../settings.json'));
+                welcomeMsg = settings.welcomeMessage || welcomeMsg;
+            } catch (e) {
+                console.log('Error reading settings for welcome message');
+            }
 
             await message.reply(
-                `👋 Halo kak, selamat datang!
-
-                Saya CS Assistant yang siap membantu 😊
-
-                📌 Menu Bantuan:
-                • Ketik pertanyaan langsung
-                • /ping → cek bot
-                • /clear → hapus memory chat
-
-                Contoh:
-                • jam operasional
-                • daftar produk
-                • alamat kantor
-
-                Silakan tanyakan apa yang ingin kakak ketahui 🙏`
-                            );
+                welcomeMsg
+            );
         }
 
         // TYPING

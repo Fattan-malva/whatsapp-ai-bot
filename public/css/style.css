@@ -1,0 +1,73 @@
+body { 
+    font-family: 'Inter', sans-serif; 
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+.glass { 
+    background: rgba(255, 255, 255, 0.7); 
+    backdrop-filter: blur(10px); 
+    border-bottom: 1px solid var(--color-border);
+}
+
+[data-theme='dark'] .glass {
+    background: rgba(2, 6, 23, 0.7);
+}
+
+.sidebar-item {
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.sidebar-item.active { 
+    background: var(--color-primary); 
+    color: white; 
+}
+
+.card-saas {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-card-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-soft);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card-saas:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.1);
+}
+
+.btn-primary {
+    background-color: var(--color-primary);
+    color: white;
+    border-radius: var(--radius-button);
+    transition: all var(--transition-fast);
+}
+
+.btn-primary:hover {
+    background-color: var(--color-primary-hover);
+}
+
+/* Input & Textarea Styling */
+input[type="text"],
+input[type="number"],
+textarea {
+    background-color: var(--color-card) !important;
+    color: var(--color-text) !important;
+    border-color: var(--color-border) !important;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+textarea:focus {
+    background-color: var(--color-card) !important;
+    color: var(--color-text) !important;
+    border-color: #4f46e5 !important;
+}
+
+/* Placeholder styling */
+input::placeholder,
+textarea::placeholder {
+    color: var(--color-text-muted) !important;
+}
+

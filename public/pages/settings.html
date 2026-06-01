@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Settings | GoHome Malva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-[var(--color-bg)] text-slate-900">
+    <div class="flex h-screen overflow-hidden">
+        <main class="flex-1 overflow-y-auto relative bg-[var(--color-bg)]">
+            <div class="p-8">
+                <div class="space-y-8 max-w-3xl">
+                    <div class="card-saas p-8 space-y-6" data-aos="fade-up">
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700">Bot Name</label>
+                            <input type="text" id="set-botName" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all bg-[var(--color-card)] text-[var(--color-text)]" placeholder="Enter bot name...">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700">System Prompt (Persona)</label>
+                            <textarea id="set-systemPrompt" data-auto-expand class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all resize-none bg-[var(--color-card)] text-[var(--color-text)]" placeholder="Define how the bot should behave..."></textarea>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700">Welcome Message</label>
+                            <textarea id="set-welcomeMessage" data-auto-expand class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all resize-none bg-[var(--color-card)] text-[var(--color-text)]" placeholder="Message sent to first-time users..."></textarea>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700">Max History per User</label>
+                            <input type="number" id="set-maxHistory" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all bg-[var(--color-card)] text-[var(--color-text)]">
+                        </div>
+                        <div class="flex justify-end">
+                            <button id="btn-save-settings" class="btn-primary text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition-all flex items-center gap-2 shadow-lg shadow-indigo-200">
+                                <i data-lucide="save" class="w-5 h-5"></i>
+                                Save Settings
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-amber-50 border border-amber-200 p-6 rounded-3xl flex gap-4" data-aos="fade-in" data-aos-delay="300">
+                        <div class="text-amber-600">
+                            <i data-lucide="lock" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-amber-800 font-bold">API Key Security</h4>
+                            <p class="text-amber-700 text-sm">API Keys are managed securely via the <code>.env</code> file on the server and cannot be modified from this dashboard for security reasons.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/ui.js"></script>
+    <script src="/js/services/theme.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/utils/auto-expand.js"></script>
+    <script src="/js/pages/settings.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Logs | GoHome Malva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-[var(--color-bg)] text-slate-900">
+    <div class="flex h-screen overflow-hidden">
+        <main class="flex-1 overflow-y-auto relative bg-[var(--color-bg)]">
+            <div class="p-8">
+                <div class="space-y-6">
+                    <div class="card-saas overflow-hidden" data-aos="fade-up">
+                        <table class="w-full text-left">
+                            <thead class="bg-[var(--color-bg-alt)] border-b border-[var(--color-border)]">
+                                <tr>
+                                    <th class="px-6 py-4 text-sm font-semibold text-[var(--color-text-muted)]">User</th>
+                                    <th class="px-6 py-4 text-sm font-semibold text-[var(--color-text-muted)]">Last Message</th>
+                                    <th class="px-6 py-4 text-sm font-semibold text-[var(--color-text-muted)]">Time</th>
+                                    <th class="px-6 py-4 text-sm font-semibold text-[var(--color-text-muted)] text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-body" class="divide-y divide-[var(--color-border)]">
+                                <!-- Logs will be injected here -->
+                                <tr>
+                                    <td colspan="4" class="px-6 py-12 text-center text-[var(--color-text-muted)]">
+                                        <i data-lucide="message-square" class="w-8 h-8 mx-auto mb-2 opacity-20"></i>
+                                        <p>No chat logs available yet.</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/ui.js"></script>
+    <script src="/js/services/theme.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/pages/logs.js"></script>
+</body>
+</html>
+
