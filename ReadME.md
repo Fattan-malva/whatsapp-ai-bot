@@ -4,7 +4,8 @@
 
 ![Node.js](https://img.shields.io/badge/Node.js-20+-green?style=for-the-badge\&logo=node.js)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Bot-25D366?style=for-the-badge\&logo=whatsapp)
-![AI](https://img.shields.io/badge/AI-9Router-blueviolet?style=for-the-badge)
+![AI](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?style=for-the-badge&logo=google)
+![Fallback](https://img.shields.io/badge/Fallback-9Router-blueviolet?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-orange?style=for-the-badge)
 
 ### 🤖 Smart WhatsApp AI Customer Service Bot
@@ -13,7 +14,8 @@ AI WhatsApp Bot dengan:
 
 ✨ RAG Knowledge Base
 ✨ Memory per User
-✨ AI Multi Model (9Router)
+✨ Multi AI Provider (Google GenAI + 9Router)
+✨ Auto Fallback System
 ✨ Customer Service Personality
 ✨ Auto Typing
 ✨ Persistent Chat History
@@ -198,11 +200,86 @@ Buat file:
 Isi:
 
 ```env
+# AI Provider (default = google)
+# Auto fallback to router9 if google fails
+AI_PROVIDER=google
+
+# Google AI Studio (default / primary)
+# Get API key from: https://aistudio.google.com/apikey
+GOOGLE_API_KEY=AIzaSyxxxxxxxxxxxxxxxx
+GOOGLE_MODEL=gemini-2.5-flash
+
+# 9Router (fallback)
 ROUTER9_API_KEY=sk-xxxxxxxx
 ROUTER9_BASE_URL=http://127.0.0.1:20128/v1
 ROUTER9_MODEL=kr/claude-sonnet-4.5
 
 MAX_HISTORY_PER_USER=20
+```
+
+---
+
+# ⚡ Multi AI Provider
+
+Bot support 2 AI provider dengan sistem **auto fallback**:
+
+| Provider | Status | Fungsi |
+| -------- | ------ | ------ |
+| Google AI Studio (Gemini) | 🟢 **Default** | Primary AI |
+| 9Router | 🟡 **Fallback** | Backup jika Google gagal |
+
+Cara kerja:
+
+1. Bot coba request ke **Google AI Studio** dulu (default)
+2. Jika gagal (API key invalid, quota habis, error, dll)
+3. **Otomatis switch ke 9Router** tanpa user tahu
+4. History chat tetap nyambung
+
+Konfigurasi provider di `.env`:
+
+```env
+AI_PROVIDER=google   # default
+# AI_PROVIDER=router9  # jika ingin pakai 9router sebagai default
+```
+
+## 🔑 Google AI Studio
+
+Ambil API key dari:
+🔗 https://aistudio.google.com/apikey
+
+Model yang didukung:
+
+* `gemini-2.5-flash` (recommended, cepat & murah)
+* `gemini-2.5-pro` (lebih pintar)
+* `gemini-2.0-flash` (legacy)
+* dll
+
+```env
+GOOGLE_API_KEY=AIzaSy...
+GOOGLE_MODEL=gemini-2.5-flash
+```
+
+## 🔌 9Router (Fallback)
+
+Support berbagai model AI:
+
+* Claude
+* GPT
+* Gemini
+* DeepSeek
+* GLM
+* MiniMax
+* Qwen
+* dll
+
+```env
+ROUTER9_MODEL=kr/claude-sonnet-4.5
+```
+
+atau:
+
+```env
+ROUTER9_MODEL=nvidia/minimaxai/minimax-m2.7
 ```
 
 ---

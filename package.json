@@ -1,13 +1,14 @@
 {
     "name": "wa-ai-chat",
     "version": "1.0.0",
-    "description": "WhatsApp AI Chat Bot with 9Router API",
+    "description": "WhatsApp AI Chat Bot with Google GenAI (default) + 9Router (fallback)",
     "main": "index.js",
     "scripts": {
         "start": "node index.js",
         "dev": "nodemon index.js"
     },
     "dependencies": {
+        "@google/genai": "^2.7.0",
         "axios": "^1.16.1",
         "dotenv": "^16.6.1",
         "fs-extra": "^11.3.5",

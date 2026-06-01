@@ -2,8 +2,28 @@ require('dotenv').config();
 
 module.exports = {
 
+    // Default / primary provider
+    // Default = Google GenAI (Google AI Studio)
+    // Fallback otomatis ke 9Router jika Google gagal
+    aiProvider:
+        (process.env.AI_PROVIDER ||
+            'google')
+            .toLowerCase(),
+
+    // Google AI Studio (default)
+    google: {
+        apiKey:
+            process.env.GOOGLE_API_KEY,
+
+        model:
+            process.env.GOOGLE_MODEL ||
+            'gemini-2.5-flash'
+    },
+
+    // 9Router (fallback)
     router9: {
-        apiKey: process.env.ROUTER9_API_KEY,
+        apiKey:
+            process.env.ROUTER9_API_KEY,
 
         baseUrl:
             process.env.ROUTER9_BASE_URL ||
