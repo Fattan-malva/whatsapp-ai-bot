@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
     Layout.init('knowledge');
-    Layout.renderHeader('Knowledge Base');
 
     AOS.init({
         duration: 600,

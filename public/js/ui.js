@@ -8,7 +8,7 @@ const UI = {
         const activeTab = document.getElementById('tab-' + tabId);
         if (activeTab) activeTab.classList.add('active');
 
-        const titles = { 'dashboard': 'Dashboard', 'knowledge': 'Knowledge Base', 'settings': 'Bot Settings', 'logs': 'Chat Logs' };
+        const titles = { 'dashboard': 'Dashboard', 'knowledge': 'Knowledge Base', 'settings': 'Bot Settings', 'logs': 'Chat Logs', 'profile': 'My Profile', 'upgrade': 'Upgrade Plan' };
         document.getElementById('page-title').innerText = titles[tabId] || 'Dashboard';
     },
 

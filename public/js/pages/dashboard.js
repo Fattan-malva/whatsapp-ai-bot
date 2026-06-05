@@ -410,7 +410,7 @@ async function setupWhatsAppConnection() {
 
                 // Show QR code with fallback and error handling
                 try {
-                    const qrData = qr || (await (await fetch('/api/whatsapp/status')).json()).qr;
+                    const qrData = qr || (await API.getWhatsAppStatus()).qr;
                     if (qrData) {
                         qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(qrData)}" alt="WhatsApp QR Code" class="w-64 h-64 rounded-xl border border-[var(--color-border)]">`;
                     } else {
@@ -425,7 +425,7 @@ async function setupWhatsAppConnection() {
                         // Try again in 2 seconds if still no QR
                         setTimeout(async () => {
                             if (status === 'qr_ready') { // Only retry if still in qr_ready state
-                                const retryData = (await (await fetch('/api/whatsapp/status')).json()).qr;
+                                const retryData = (await API.getWhatsAppStatus()).qr;
                                 if (retryData) {
                                     qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(retryData)}" alt="WhatsApp QR Code" class="w-64 h-64 rounded-xl border border-[var(--color-border)]">`;
                                 }
@@ -464,54 +464,59 @@ async function setupWhatsAppConnection() {
         }
     };
 
-    // Store original button HTML for restoring after async operations
     let originalConnectBtnHTML = connectBtn.innerHTML;
+    let isConnecting = false; // flag to lock modal during QR generation
 
     connectBtn.addEventListener('click', async () => {
-        // Show loading state on button
+        if (isConnecting) return;
+        isConnecting = true;
+
+        // Disable connect button (no loading text, just disabled)
         connectBtn.disabled = true;
         connectBtn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Connecting...';
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
+        // Show modal immediately with loading spinner inside
         qrModal.classList.remove('hidden');
         qrModal.classList.add('flex');
         qrContainer.innerHTML = `
-            <div class="flex flex-col items-center justify-center space-y-3">
-                <div class="w-10 h-10">
-                    <div class="spinner w-8 h-8 mx-auto"></div>
+            <div class="flex flex-col items-center justify-center space-y-4 p-8">
+                <div class="w-12 h-12">
+                    <div class="spinner w-12 h-12 mx-auto" style="border-width:3px"></div>
                 </div>
-                <p class="text-sm text-[var(--color-text-muted)]">Generating QR Code...</p>
+                <p class="text-sm font-medium text-[var(--color-text-muted)] animate-pulse">Generating QR Code...</p>
             </div>
         `;
 
         try {
-            const res = await fetch('/api/whatsapp/connect', { method: 'POST' });
-            const data = await res.json();
+            const data = await API.connectWhatsApp();
 
             // Start polling status until QR is ready
-            const maxAttempts = 30; // 30 attempts × 2s = 60s max wait
+            const maxAttempts = 30;
             let attempts = 0;
 
             const pollQr = setInterval(async () => {
                 attempts++;
                 try {
-                    const statusRes = await fetch('/api/whatsapp/status');
-                    const statusData = await statusRes.json();
+                    const statusData = await API.getWhatsAppStatus();
 
                     if (statusData.status === 'qr_ready' && statusData.qr) {
                         clearInterval(pollQr);
+                        isConnecting = false;
                         await updateStatus('qr_ready', statusData.qr);
                         connectBtn.disabled = false;
                         connectBtn.innerHTML = originalConnectBtnHTML;
                         if (typeof lucide !== 'undefined') lucide.createIcons();
                     } else if (statusData.status === 'connected') {
                         clearInterval(pollQr);
+                        isConnecting = false;
                         await updateStatus('connected');
                         connectBtn.disabled = false;
                         connectBtn.innerHTML = originalConnectBtnHTML;
                         if (typeof lucide !== 'undefined') lucide.createIcons();
                     } else if (attempts >= maxAttempts) {
                         clearInterval(pollQr);
+                        isConnecting = false;
                         showToast('QR code generation timed out. Please try again.', 'error');
                         qrModal.classList.add('hidden');
                         qrModal.classList.remove('flex');
@@ -522,6 +527,7 @@ async function setupWhatsAppConnection() {
                 } catch (e) {
                     if (attempts >= maxAttempts) {
                         clearInterval(pollQr);
+                        isConnecting = false;
                         connectBtn.disabled = false;
                         connectBtn.innerHTML = originalConnectBtnHTML;
                         if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -529,6 +535,7 @@ async function setupWhatsAppConnection() {
                 }
             }, 2000);
         } catch (e) {
+            isConnecting = false;
             showToast('Failed to connect to WhatsApp. Make sure the server is running and try again.', 'error');
             qrModal.classList.add('hidden');
             qrModal.classList.remove('flex');
@@ -538,38 +545,35 @@ async function setupWhatsAppConnection() {
         }
     });
 
-    // Also reset button state when QR modal is closed manually
-    closeQr.addEventListener('click', (e) => {
-        e.stopPropagation();
+    // Close modal only when NOT in connecting state
+    window.__closeQrModal = function() { // Made globally accessible
+        if (isConnecting) return; // Locked during QR generation
         qrModal.classList.add('hidden');
         qrModal.classList.remove('flex');
-        // Re-enable connect button if it was disabled during QR process
         if (connectBtn.disabled) {
             connectBtn.disabled = false;
             connectBtn.innerHTML = originalConnectBtnHTML;
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
+    };
+
+    closeQr.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.__closeQrModal();
     });
 
-    // Handle outside click to close QR modal also resets button
+    // Handle outside click to close QR modal
     document.addEventListener('click', (e) => {
-        const qrModal = document.getElementById('qr-modal');
-        if (qrModal && !qrModal.classList.contains('hidden') && !qrModal.contains(e.target)) {
-            qrModal.classList.add('hidden');
-            qrModal.classList.remove('flex');
-            // Re-enable connect button if it was disabled during QR process
-            if (connectBtn.disabled) {
-                connectBtn.disabled = false;
-                connectBtn.innerHTML = originalConnectBtnHTML;
-                if (typeof lucide !== 'undefined') lucide.createIcons();
-            }
+        const qrModalEl = document.getElementById('qr-modal');
+        if (qrModalEl && !qrModalEl.classList.contains('hidden') && !qrModalEl.contains(e.target)) {
+            closeQrModal();
         }
     });
 
     disconnectBtn.addEventListener('click', async () => {
         if (confirm('Are you sure you want to disconnect and delete the session?')) {
             try {
-                await fetch('/api/whatsapp/disconnect', { method: 'POST' });
+                await API.disconnectWhatsApp();
                 showToast('WhatsApp disconnected successfully', 'success');
                 qrModal.classList.add('hidden');
                 qrModal.classList.remove('flex');
@@ -605,8 +609,7 @@ async function setupWhatsAppConnection() {
     // Initialize status
     (async () => {
         try {
-            const res = await fetch('/api/whatsapp/status');
-            const data = await res.json();
+            const data = await API.getWhatsAppStatus();
             updateStatus(data.status, data.qr);
         } catch (error) {
             console.error('Failed to get initial WhatsApp status:', error);
@@ -669,6 +672,7 @@ function handleRealTimeEvent(data) {
             const qrContainer = document.getElementById('qr-container');
 
             updateStatus(data.status, data.qr);
+            Layout.updateHeaderStatus(data.status);
             break;
         case 'newMessage':
             // Add new message to activity feed
@@ -698,8 +702,7 @@ function setupPollingFallback() {
 
     // Poll WhatsApp status every 15 seconds
     setInterval(() => {
-        fetch('/api/whatsapp/status')
-            .then(res => res.json())
+        API.getWhatsAppStatus()
             .then(data => {
                 // Update status if changed (simplified check)
                 const currentStatus = document.getElementById('wa-status-text')?.textContent || '';
@@ -757,22 +760,12 @@ function setupEventListeners() {
         });
     }
 
-    // Handle outside click to close QR modal
-    document.addEventListener('click', (e) => {
-        const qrModal = document.getElementById('qr-modal');
-        if (qrModal && !qrModal.classList.contains('hidden') && !qrModal.contains(e.target)) {
-            qrModal.classList.add('hidden');
-            qrModal.classList.remove('flex');
-        }
-    });
-
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            const qrModal = document.getElementById('qr-modal');
-            if (qrModal && !qrModal.classList.contains('hidden')) {
-                qrModal.classList.add('hidden');
-                qrModal.classList.remove('flex');
+            const qrModalEl = document.getElementById('qr-modal');
+            if (qrModalEl && !qrModalEl.classList.contains('hidden')) {
+                window.__closeQrModal();
             }
         }
 

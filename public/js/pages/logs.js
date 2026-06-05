@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
     Layout.init('logs');
-    Layout.renderHeader('Chat Logs');
 
     AOS.init({ duration: 600, once: true, mirror: true, easing: 'ease-in-out-sine' });
 

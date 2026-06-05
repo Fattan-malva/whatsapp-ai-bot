@@ -312,51 +312,59 @@ app.get('/api/knowledge/suggestions', authMiddleware, async (req, res) => {
 app.get('/api/logs', authMiddleware, async (req, res) => {
     try {
         const { search = '', status = 'all', date = 'all', page = 1, limit = 50 } = req.query;
-        // In a real app, this would query the logs table with filters
-        // For demo, we'll return sample data
-        const logs = [
-            {
-                id: 1,
-                userName: 'John Doe',
-                phoneNumber: '+1234567890',
-                message: 'Hello, I need help with my order',
-                direction: 'incoming',
-                status: 'success',
-                timestamp: new Date(Date.now() - 3600000).toISOString() // 1 hour ago
-            },
-            {
-                id: 2,
-                userName: 'Jane Smith',
-                phoneNumber: '+0987654321',
-                message: 'Your order #12345 has been shipped',
-                direction: 'outgoing',
-                status: 'success',
-                timestamp: new Date(Date.now() - 1800000).toISOString() // 30 min ago
-            }
-        ];
 
-        // Filter by search term
+        let whereClauses = ['user_id = ?'];
+        let params = [req.userId];
+
         if (search) {
-            const lowerSearch = search.toLowerCase();
-            const filtered = logs.filter(log =>
-                (log.userName && log.userName.toLowerCase().includes(lowerSearch)) ||
-                (log.phoneNumber && log.phoneNumber.includes(lowerSearch)) ||
-                (log.message && log.message.toLowerCase().includes(lowerSearch))
-            );
-            res.json({ logs: filtered, total: filtered.length, page, limit });
-            return;
+            whereClauses.push('(sender_number LIKE ? OR content LIKE ?)');
+            params.push(`%${search}%`, `%${search}%`);
         }
 
-        res.json({ logs, total: logs.length, page, limit });
+        const now = new Date();
+        if (date === 'today') {
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+            whereClauses.push('timestamp >= ?');
+            params.push(start);
+        } else if (date === '7d') {
+            const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            whereClauses.push('timestamp >= ?');
+            params.push(start);
+        } else if (date === '30d') {
+            const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+            whereClauses.push('timestamp >= ?');
+            params.push(start);
+        }
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+        const where = whereClauses.join(' AND ');
+
+        const total = db.query(`SELECT COUNT(*) as count FROM messages_log WHERE ${where}`, params)[0]?.count || 0;
+        const rows = db.query(
+            `SELECT id, sender_number, role, content, timestamp FROM messages_log WHERE ${where} ORDER BY timestamp DESC LIMIT ? OFFSET ?`,
+            [...params, parseInt(limit), offset]
+        );
+
+        const logs = rows.map(row => ({
+            id: row.id,
+            userName: row.sender_number || 'Unknown',
+            phoneNumber: row.sender_number,
+            message: row.content,
+            direction: row.role === 'assistant' ? 'outgoing' : 'incoming',
+            status: 'success',
+            timestamp: row.timestamp
+        }));
+
+        res.json({ logs, total, page: parseInt(page), limit: parseInt(limit) });
     } catch (error) {
+        console.error('Failed to fetch logs:', error);
         res.status(500).json({ error: 'Failed to fetch logs' });
     }
 });
 
 app.post('/api/logs/clear', authMiddleware, async (req, res) => {
     try {
-        // In a real app, this would delete all logs for the user
-        // For demo, we'll just return success
+        db.run('DELETE FROM messages_log WHERE user_id = ?', [req.userId]);
         res.json({ message: 'All logs cleared successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to clear logs' });

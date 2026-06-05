@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
     Layout.init('profile');
-    Layout.renderHeader('My Profile');
 
     AOS.init({ duration: 600, once: true, mirror: true, easing: 'ease-in-out-sine' });
 

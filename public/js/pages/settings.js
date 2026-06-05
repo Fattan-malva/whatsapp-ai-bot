@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
     Layout.init('settings');
-    Layout.renderHeader('Bot Settings');
 
     AOS.init({
         duration: 600,
