@@ -1,14 +1,9 @@
-const callAI =
-    require('../services/ai.service');
-const fs = require('fs-extra');
-const path = require('path');
+const callAI = require('../services/ai.service');
+const { clearMemory, getMemory, saveMemory } = require('../memory/memory.service');
+const { isFirstChat, getBotSettings } = require('../memory/memory.service'); // Will be refactored to use DB soon
 
-const {
-    clearMemory,
-    isFirstChat
-} = require('../memory/memory.service');
-
-async function handleMessage(message) {
+const db = require('../database/db.service');
+async function handleMessage(message, userId) {
 
     try {
 
@@ -20,67 +15,40 @@ async function handleMessage(message) {
             return;
         }
 
-        const sender =
-            message.from.split('@')[0];
-
-        const text =
-            message.body?.trim();
+        const sender = message.from.split('@')[0];
+        const text = message.body?.trim();
 
         if (!text) return;
 
-        console.log(
-            `📩 ${sender}: ${text}`
-        );
+        console.log(`📩 ${userId}:${sender}: ${text}`);
 
-        // COMMAND
+        // COMMANDS
         if (text === '/ping') {
-
-            await message.reply(
-                '🏓 Pong!'
-            );
-
+            await message.reply('🏓 Pong!');
             return;
         }
 
         if (text === '/clear') {
-
-            await clearMemory(sender);
-
-            await message.reply(
-                '🧹 Memory berhasil dihapus.'
-            );
-
+            await clearMemory(userId, sender); // Pass userId
+            await message.reply('🧹 Memory berhasil dihapus.');
             return;
         }
 
         // FIRST CHAT
-        if (isFirstChat(sender)) {
-            let welcomeMsg = `👋 Halo kak, selamat datang!\n\nSaya CS Assistant yang siap membantu 😊`;
-            try {
-                const settings = await fs.readJson(path.join(__dirname, '../../settings.json'));
-                welcomeMsg = settings.welcomeMessage || welcomeMsg;
-            } catch (e) {
-                console.log('Error reading settings for welcome message');
-            }
+        const isFirst = await isFirstChat(userId, sender);
+        if (isFirst) {
+            const botSettings = await getBotSettings(userId);
+            let welcomeMsg = botSettings.welcome_message || `👋 Halo kak, selamat datang!\n\nSaya CS Assistant yang siap membantu 😊`;
 
-            await message.reply(
-                welcomeMsg
-            );
+            await message.reply(welcomeMsg);
         }
 
         // TYPING
-        const chat =
-            await message.getChat();
-
+        const chat = await message.getChat();
         await chat.sendStateTyping();
 
         // AI
-        const response =
-            await callAI(
-                sender,
-                text
-            );
-
+        const response = await callAI(userId, sender, text); // Pass userId and sender
         await message.reply(response);
 
     } catch (error) {

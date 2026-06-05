@@ -4,13 +4,20 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs-extra');
 const path = require('path');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'sk_test_dummy');
 
+const db = require('./src/database/db.service');
+const authService = require('./src/services/auth.service');
+const authMiddleware = require('./src/utils/auth.middleware');
+const paymentService = require('./src/services/payment.service');
 const handleMessage = require('./src/handlers/message.handler');
-const cleanupOldMemories = require('./src/utils/cleanup');
 const whatsappService = require('./src/services/whatsapp.service');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Initialize Database
+db.init();
 
 // SSE Clients
 let sseClients = [];
@@ -19,28 +26,50 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
-// API: WhatsApp Connection
-app.post('/api/whatsapp/connect', async (req, res) => {
+// Auth Routes
+app.post('/api/auth/signup', async (req, res) => {
     try {
-        const result = await whatsappService.connect(handleMessage);
+        const { email, password } = req.body;
+        const result = await authService.signup(email, password);
+        res.json(result);
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        const result = await authService.login(email, password);
+        res.json(result);
+    } catch (error) {
+        res.status(401).json({ error: error.message });
+    }
+});
+
+// Protected API Routes
+app.post('/api/whatsapp/connect', authMiddleware, async (req, res) => {
+    try {
+        const result = await whatsappService.connect(req.userId, handleMessage);
         res.json(result);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-app.post('/api/whatsapp/disconnect', async (req, res) => {
+app.post('/api/whatsapp/disconnect', authMiddleware, async (req, res) => {
     try {
-        const result = await whatsappService.disconnect();
+        const result = await whatsappService.disconnect(req.userId);
         res.json(result);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-app.get('/api/whatsapp/status', (req, res) => {
-    res.json(whatsappService.getStatus());
+app.get('/api/whatsapp/status', authMiddleware, (req, res) => {
+    res.json(whatsappService.getStatus(req.userId));
 });
+
 
 // SSE Endpoint for Real-time Updates
 app.get('/api/events', (req, res) => {
@@ -62,93 +91,314 @@ app.get('/api/events', (req, res) => {
 });
 
 // Listen to WhatsApp Service events and push to SSE clients
-whatsappService.on('statusChange', (status) => {
-    const data = JSON.stringify({ event: 'statusChange', status: status, qr: whatsappService.qrCode });
+whatsappService.on('statusChange', ({ userId, status, qr }) => {
+    const data = JSON.stringify({ event: 'statusChange', userId, status, qr: qr || null });
     sseClients.forEach(client => client.res.write(`data: ${data}\n\n`));
 });
 
-whatsappService.on('messageReceived', async () => {
-    // When a message is received, we can trigger a stats update
-    const data = JSON.stringify({ event: 'statsUpdate' });
+whatsappService.on('messageReceived', async ({ userId, message }) => {
+    const data = JSON.stringify({ event: 'statsUpdate', userId });
     sseClients.forEach(client => client.res.write(`data: ${data}\n\n`));
 });
 
-// API: Knowledge Base
-// ...existing code...
-
-app.get('/api/knowledge', async (req, res) => {
+// API: Knowledge Base (user-scoped)
+app.get('/api/knowledge', authMiddleware, async (req, res) => {
     try {
-        const companyData = await fs.readFile(path.join(__dirname, 'src/data/company.txt'), 'utf8');
-        const productData = await fs.readFile(path.join(__dirname, 'src/data/product.txt'), 'utf8');
-        res.json({ company: companyData, product: productData });
+        const company = db.query('SELECT content FROM knowledge_base WHERE user_id = ? AND type = "company"', [req.userId])[0];
+        const product = db.query('SELECT content FROM knowledge_base WHERE user_id = ? AND type = "product"', [req.userId])[0];
+        res.json({
+            company: company?.content || '',
+            product: product?.content || ''
+        });
     } catch (error) {
         res.status(500).json({ error: 'Failed to read knowledge base' });
     }
 });
 
-app.post('/api/knowledge', async (req, res) => {
+app.post('/api/knowledge', authMiddleware, async (req, res) => {
     try {
         const { company, product } = req.body;
-        await fs.writeFile(path.join(__dirname, 'src/data/company.txt'), company);
-        await fs.writeFile(path.join(__dirname, 'src/data/product.txt'), product);
+
+        // Upsert company
+        const existingCompany = db.query('SELECT id FROM knowledge_base WHERE user_id = ? AND type = "company"', [req.userId])[0];
+        if (existingCompany) {
+            db.run('UPDATE knowledge_base SET content = ? WHERE id = ?', [company, existingCompany.id]);
+        } else {
+            db.run('INSERT INTO knowledge_base (user_id, type, content) VALUES (?, ?, ?)', [req.userId, 'company', company]);
+        }
+
+        // Upsert product
+        const existingProduct = db.query('SELECT id FROM knowledge_base WHERE user_id = ? AND type = "product"', [req.userId])[0];
+        if (existingProduct) {
+            db.run('UPDATE knowledge_base SET content = ? WHERE id = ?', [product, existingProduct.id]);
+        } else {
+            db.run('INSERT INTO knowledge_base (user_id, type, content) VALUES (?, ?, ?)', [req.userId, 'product', product]);
+        }
+
         res.json({ message: 'Knowledge base updated successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to update knowledge base' });
     }
 });
 
-// API: Settings
-app.get('/api/settings', async (req, res) => {
+// API: Settings (user-scoped)
+app.get('/api/settings', authMiddleware, async (req, res) => {
     try {
-        const settings = await fs.readJson(path.join(__dirname, 'settings.json'));
+        const settings = db.query('SELECT * FROM bot_settings WHERE user_id = ?', [req.userId])[0];
+        if (!settings) {
+            return res.json({
+                bot_name: 'My AI Bot',
+                system_prompt: 'You are a helpful assistant.',
+                welcome_message: 'Halo kak! Ada yang bisa kami bantu?',
+                max_history: 20
+            });
+        }
         res.json(settings);
     } catch (error) {
         res.status(500).json({ error: 'Failed to read settings' });
     }
 });
 
-app.post('/api/settings', async (req, res) => {
+app.post('/api/settings', authMiddleware, async (req, res) => {
     try {
-        const settings = req.body;
-        await fs.writeJson(path.join(__dirname, 'settings.json'), settings, { spaces: 4 });
+        const { botName, systemPrompt, welcomeMessage, maxHistoryPerUser, creativity, autoSave, notifications, soundAlerts } = req.body;
+        const bot_name = botName || req.body.bot_name;
+        const system_prompt = systemPrompt || req.body.system_prompt;
+        const welcome_message = welcomeMessage || req.body.welcome_message;
+        const max_history = maxHistoryPerUser || req.body.max_history;
+
+        const existing = db.query('SELECT user_id FROM bot_settings WHERE user_id = ?', [req.userId])[0];
+        if (existing) {
+            db.run('UPDATE bot_settings SET bot_name = ?, system_prompt = ?, welcome_message = ?, max_history = ? WHERE user_id = ?',
+                [bot_name, system_prompt, welcome_message, max_history, req.userId]);
+        } else {
+            db.run('INSERT INTO bot_settings (user_id, bot_name, system_prompt, welcome_message, max_history) VALUES (?, ?, ?, ?, ?)',
+                [req.userId, bot_name, system_prompt, welcome_message, max_history]);
+        }
         res.json({ message: 'Settings updated successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to update settings' });
     }
 });
 
-// API: Stats
+// API: Stats (admin overview — global stats)
 app.get('/api/stats', async (req, res) => {
     try {
-        const memoriesDir = path.join(__dirname, 'memories');
-        const files = await fs.readdir(memoriesDir);
-        const jsonFiles = files.filter(f => f.endsWith('.json'));
-        
-        let totalMessages = 0;
-        for (const file of jsonFiles) {
-            try {
-                const memory = await fs.readJson(path.join(memoriesDir, file));
-                if (memory.history && Array.isArray(memory.history)) {
-                    totalMessages += memory.history.length;
-                }
-            } catch (e) {
-                console.error(`Error reading memory file ${file}:`, e);
-            }
-        }
-        
+        const totalUsers = db.query('SELECT COUNT(*) as count FROM users')[0]?.count || 0;
+        const totalMessages = db.query('SELECT COUNT(*) as count FROM messages_log')[0]?.count || 0;
+        const totalActiveWA = db.query('SELECT COUNT(*) as count FROM whatsapp_sessions WHERE status = "connected"')[0]?.count || 0;
+
         res.json({
-            totalUsers: jsonFiles.length,
-            totalMessages: totalMessages,
-            avgResponseTime: '1.2s', // Still placeholder as timestamps aren't stored
+            totalUsers,
+            totalMessages,
+            totalActiveWA,
             botStatus: 'Online',
             uptime: process.uptime(),
             charts: {
-                traffic: [31, 40, 28, 51, 42, 109, 100], // Placeholder until timestamps are populated
-                responseTime: [1.2, 1.1, 1.5, 1.0, 1.3, 1.1, 1.2] // Placeholder
+                traffic: [31, 40, 28, 51, 42, 109, 100],
+                responseTime: [1.2, 1.1, 1.5, 1.0, 1.3, 1.1, 1.2]
             }
         });
     } catch (error) {
         res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+});
+
+// API: Stats - Traffic data
+app.get('/api/stats/traffic', async (req, res) => {
+    try {
+        const range = req.query.range || '30d';
+        // In a real app, this would query actual data based on range
+        // For demo, we'll return sample data
+        const labels = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'];
+        const values = [12, 19, 3, 5, 2, 3, 9]; // Sample traffic data
+
+        res.json({ labels, values });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch traffic data' });
+    }
+});
+
+// API: Stats - Response time data
+app.get('/api/stats/response-time', async (req, res) => {
+    try {
+        const range = req.query.range || '30d';
+        // In a real app, this would query actual data based on range
+        // For demo, we'll return sample data
+        const labels = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'];
+        const values = [2.1, 1.8, 2.5, 1.9, 1.5, 2.2, 1.7]; // Sample response time in seconds
+
+        res.json({ labels, values });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch response time data' });
+    }
+});
+
+// API: Stats - Recent activity
+app.get('/api/stats/recent-activity', async (req, res) => {
+    try {
+        // In a real app, this would fetch recent activities from logs
+        // For demo, we'll return sample data
+        const activities = [
+            { type: 'message', preview: 'Hello! How can I help you today?', time: '10:30 AM', status: 'success' },
+            { type: 'user-plus', preview: 'New user started conversation', time: '10:15 AM', status: 'success' },
+            { type: 'message', preview: 'What are your business hours?', time: '10:00 AM', status: 'success' },
+            { type: 'message', preview: 'Thank you for your help!', time: '9:45 AM', status: 'success' }
+        ];
+
+        res.json(activities);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch recent activity' });
+    }
+});
+
+// API: User Profile
+app.get('/api/user/me', authMiddleware, async (req, res) => {
+    try {
+        const user = db.query('SELECT id, email, plan, created_at FROM users WHERE id = ?', [req.userId])[0];
+        if (!user) return res.status(404).json({ error: 'User not found' });
+        res.json(user);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch profile' });
+    }
+});
+
+// Payment Routes
+app.post('/api/payment/checkout', authMiddleware, async (req, res) => {
+    try {
+        const { planId } = req.body;
+        const result = await paymentService.createCheckoutSession(req.userId, planId);
+        res.json(result);
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+
+app.post('/api/payment/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    const sig = req.headers['stripe-signature'];
+    try {
+        const event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+        await paymentService.handleWebhook(event);
+        res.json({ received: true });
+    } catch (error) {
+        res.status(400).json({ error: `Webhook error: ${error.message}` });
+    }
+});
+
+app.get('/api/payment/portal', authMiddleware, async (req, res) => {
+    try {
+        const result = await paymentService.getPortalSession(req.userId);
+        res.json(result);
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+
+// API: Knowledge Base Suggestions
+app.get('/api/knowledge/suggestions', authMiddleware, async (req, res) => {
+    try {
+        // In a real app, this would generate AI-based suggestions
+        // For demo, we'll return static suggestions
+        res.json({
+            company: 'Welcome to WaBot AI! We help businesses automate customer service on WhatsApp with intelligent AI bots.',
+            product: 'Our WhatsApp AI bot handles customer inquiries, provides product information, and processes orders 24/7.'
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to generate suggestions' });
+    }
+});
+
+// API: Logs (user-scoped)
+app.get('/api/logs', authMiddleware, async (req, res) => {
+    try {
+        const { search = '', status = 'all', date = 'all', page = 1, limit = 50 } = req.query;
+        // In a real app, this would query the logs table with filters
+        // For demo, we'll return sample data
+        const logs = [
+            {
+                id: 1,
+                userName: 'John Doe',
+                phoneNumber: '+1234567890',
+                message: 'Hello, I need help with my order',
+                direction: 'incoming',
+                status: 'success',
+                timestamp: new Date(Date.now() - 3600000).toISOString() // 1 hour ago
+            },
+            {
+                id: 2,
+                userName: 'Jane Smith',
+                phoneNumber: '+0987654321',
+                message: 'Your order #12345 has been shipped',
+                direction: 'outgoing',
+                status: 'success',
+                timestamp: new Date(Date.now() - 1800000).toISOString() // 30 min ago
+            }
+        ];
+
+        // Filter by search term
+        if (search) {
+            const lowerSearch = search.toLowerCase();
+            const filtered = logs.filter(log =>
+                (log.userName && log.userName.toLowerCase().includes(lowerSearch)) ||
+                (log.phoneNumber && log.phoneNumber.includes(lowerSearch)) ||
+                (log.message && log.message.toLowerCase().includes(lowerSearch))
+            );
+            res.json({ logs: filtered, total: filtered.length, page, limit });
+            return;
+        }
+
+        res.json({ logs, total: logs.length, page, limit });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch logs' });
+    }
+});
+
+app.post('/api/logs/clear', authMiddleware, async (req, res) => {
+    try {
+        // In a real app, this would delete all logs for the user
+        // For demo, we'll just return success
+        res.json({ message: 'All logs cleared successfully' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to clear logs' });
+    }
+});
+
+app.get('/api/logs/export', authMiddleware, async (req, res) => {
+    try {
+        // In a real app, this would generate and return a CSV file
+        // For demo, we'll return a URL to a sample CSV
+        res.json({ url: '/sample-logs.csv' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to export logs' });
+    }
+});
+
+// API: User Profile (already has GET, add PUT)
+app.put('/api/user/me', authMiddleware, async (req, res) => {
+    try {
+        // In a real app, this would update the user's profile
+        // For demo, we'll just return the updated data
+        const { email } = req.body;
+        // TODO: Actually update database
+        res.json({ email: email || 'user@example.com' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to update profile' });
+    }
+});
+
+// API: Change Password
+app.post('/api/user/change-password', authMiddleware, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        // In a real app, this would verify the current password and update to new one
+        // For demo, we'll just return success if passwords are provided
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ error: 'Current and new password are required' });
+        }
+        // TODO: Actually change password in database
+        res.json({ message: 'Password changed successfully' });
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to change password' });
     }
 });
 

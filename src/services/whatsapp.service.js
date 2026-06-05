@@ -1,5 +1,4 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
-const qrcode = require('qrcode-terminal');
 const fs = require('fs-extra');
 const path = require('path');
 const EventEmitter = require('events');
@@ -7,22 +6,23 @@ const EventEmitter = require('events');
 class WhatsAppService extends EventEmitter {
     constructor() {
         super();
-        this.client = null;
-        this.qrCode = null;
-        this.status = 'disconnected'; // 'disconnected', 'connecting', 'qr_ready', 'connected'
-        this.authPath = path.join(__dirname, '../../.wwebjs_auth');
+        this.clients = new Map(); // Key: userId
+        this.status = new Map();  // Key: userId
+        this.qrCodes = new Map(); // Key: userId
+        this.authDir = path.join(__dirname, '../../.wwebjs_auth');
     }
 
-    async connect(messageHandler) {
-        if (this.client) {
-            return { status: 'already_connecting_or_connected' };
+    async connect(userId, messageHandler) {
+        if (this.clients.has(userId)) {
+            return { status: 'already_connecting_or_connected', userId };
         }
 
-        this.status = 'connecting';
-        this.emit('statusChange', this.status);
-        this.client = new Client({
+        const userAuthPath = path.join(this.authDir, `user_${userId}`);
+
+        const client = new Client({
             authStrategy: new LocalAuth({
-                clientId: 'wa-ai-bot'
+                clientId: `user_${userId}`,
+                dataPath: this.authDir
             }),
             puppeteer: {
                 headless: true,
@@ -30,83 +30,71 @@ class WhatsAppService extends EventEmitter {
             }
         });
 
-        this.client.on('qr', (qr) => {
-            this.qrCode = qr;
-            this.status = 'qr_ready';
-            this.emit('statusChange', this.status);
-            console.log('QR Code received, ready for scan');
+        this.clients.set(userId, client);
+        this.status.set(userId, 'connecting');
+        this.emit('statusChange', { userId, status: 'connecting' });
+
+        client.on('qr', (qr) => {
+            console.log(`QR code received for user ${userId}`);
+            this.qrCodes.set(userId, qr);
+            this.status.set(userId, 'qr_ready');
+            this.emit('statusChange', { userId, status: 'qr_ready', qr });
         });
 
-        this.client.on('ready', () => {
-            this.status = 'connected';
-            this.qrCode = null;
-            this.emit('statusChange', this.status);
-            console.log('WhatsApp Client is ready!');
+        client.on('ready', () => {
+            this.status.set(userId, 'connected');
+            this.qrCodes.delete(userId);
+            this.emit('statusChange', { userId, status: 'connected' });
         });
 
-        this.client.on('authenticated', () => {
-            console.log('Authenticated successfully');
+        client.on('disconnected', () => {
+            this.cleanupClient(userId);
+            this.emit('statusChange', { userId, status: 'disconnected' });
         });
 
-        this.client.on('auth_failure', (msg) => {
-            console.error('Authentication failure:', msg);
-            this.status = 'disconnected';
-            this.emit('statusChange', this.status);
+        client.on('message', async (message) => {
+            this.emit('messageReceived', { userId, message });
+            await messageHandler(message, userId);
         });
 
-        this.client.on('disconnected', () => {
-            this.status = 'disconnected';
-            this.client = null;
-            this.qrCode = null;
-            this.emit('statusChange', this.status);
-            console.log('WhatsApp Client disconnected');
+        await client.initialize().catch(err => {
+            console.error(`Init error for user ${userId}:`, err);
+            this.cleanupClient(userId);
         });
 
-        this.client.on('message', async (message) => {
-            this.emit('messageReceived', message);
-            await messageHandler(message);
-        });
-
-        // Jalankan initialize di background (tanpa await)
-        this.client.initialize().catch(error => {
-            console.error('Initialization error:', error);
-            this.status = 'disconnected';
-            this.emit('statusChange', this.status);
-            this.client = null;
-        });
-
-        return { status: 'connecting' };
+        return { status: 'connecting', userId };
     }
 
-    async disconnect() {
-        if (this.client) {
+    async disconnect(userId) {
+        const client = this.clients.get(userId);
+        if (client) {
             try {
-                await this.client.destroy();
+                await client.destroy();
             } catch (e) {
-                console.error('Error destroying client:', e);
+                console.error(`Error destroying client for ${userId}:`, e);
             }
         }
-        
-        this.status = 'disconnected';
-        this.emit('statusChange', this.status);
-        this.client = null;
-        this.qrCode = null;
 
-        // Delete session folder
-        try {
-            await fs.remove(this.authPath);
-            console.log('Session folder deleted');
-        } catch (e) {
-            console.error('Error deleting session folder:', e);
-        }
+        this.cleanupClient(userId);
 
-        return { status: 'disconnected' };
+        // Remove auth folder for user
+        const userAuthPath = path.join(this.authDir, `session-user_${userId}`);
+        await fs.remove(userAuthPath).catch(console.error);
+
+        this.emit('statusChange', { userId, status: 'disconnected' });
+        return { status: 'disconnected', userId };
     }
 
-    getStatus() {
+    cleanupClient(userId) {
+        this.clients.delete(userId);
+        this.status.set(userId, 'disconnected');
+        this.qrCodes.delete(userId);
+    }
+
+    getStatus(userId) {
         return {
-            status: this.status,
-            qr: this.qrCode
+            status: this.status.get(userId) || 'disconnected',
+            qr: this.qrCodes.get(userId) || null
         };
     }
 }

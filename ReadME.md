@@ -1,449 +1,183 @@
-# 🚀 WhatsApp AI Bot + 9Router + RAG
+# WaBot AI - WhatsApp AI Customer Service Bot (SaaS Platform)
 
-<div align="center">
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org/)
 
-![Node.js](https://img.shields.io/badge/Node.js-20+-green?style=for-the-badge\&logo=node.js)
-![WhatsApp](https://img.shields.io/badge/WhatsApp-Bot-25D366?style=for-the-badge\&logo=whatsapp)
-![AI](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?style=for-the-badge&logo=google)
-![Fallback](https://img.shields.io/badge/Fallback-9Router-blueviolet?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-orange?style=for-the-badge)
+WaBot AI adalah platform **SaaS** (Software as a Service) untuk mengotomatisasi layanan pelanggan di WhatsApp menggunakan kecerdasan buatan. Platform ini memungkinkan pengguna membuat chatbot WhatsApp pribadi yang terhubung langsung ke nomor WhatsApp bisnis mereka, dengan kemampuan untuk belajar dari basis pengetahuan khusus dan memberikan respons yang natural dalam Bahasa Indonesia.
 
-### 🤖 Smart WhatsApp AI Customer Service Bot
+## 🚀 Fitur Utama
 
-AI WhatsApp Bot dengan:
+- **Multi-Tenant SaaS**: Setiap pengguna memiliki akun sendiri, koneksi WhatsApp independen, dan basis pengetahuan pribadi.
+- **AI Cerdas**: Menggunakan Google Gemini AI (dengan fallback ke 9Router) untuk memahami konteks dan memberikan respons yang natural.
+- **Basis Pengetahuan Kustom**: Setiap pengguna dapat mengupload informasi perusahaan dan produk mereka sendiri.
+- **Manajemen Percakapan**: Riwayat chat disimpan per pengguna dengan batas konfigurasi.
+- **Dashboard Modern**: Antarmuka pengguna yang bersih dan responsif untuk mengelola bot.
+- **Keamanan**: Autentikasi JWT untuk melindungi data pengguna.
+- **Real-time Updates**: Menggunakan Server-Sent Events (SSE) untuk status koneksi WhatsApp.
+- **Deploy Mudah**: Hanya memerlukan Node.js dan database SQLite (tidak perlu layanan eksternal kompleks).
 
-✨ RAG Knowledge Base
-✨ Memory per User
-✨ Multi AI Provider (Google GenAI + 9Router)
-✨ Auto Fallback System
-✨ Customer Service Personality
-✨ Auto Typing
-✨ Persistent Chat History
-✨ Clean Modular Architecture
+## 📋 Prasyarat
 
-</div>
+- Node.js (v18 atau lebih baru)
+- npm (biasanya sudah terinstall bersama Node.js)
+- Browser modern (Chrome, Firefox, Safari, Edge)
 
----
+## 🔧 Instalasi
 
-# ✨ Features
+1. **Clone repository**
+   ```bash
+   git clone https://github.com/yourusername/wabot-ai-saas.git
+   cd wabot-ai-saas
+   ```
 
-## 🤖 AI Customer Service
+2. **Install dependensi**
+   ```bash
+   npm install
+   ```
 
-Bot berbicara seperti admin customer service asli:
+3. **Setup variabel lingkungan**
+   Buat file `.env` di direktori root berdasarkan contoh di bawah:
+   ```env
+   PORT=3000
+   
+   # AI Provider (google atau router9)
+   AI_PROVIDER=google
+   
+   # Google Gemini AI
+   GOOGLE_API_KEY=your_google_api_key_here
+   GOOGLE_MODEL=gemini-2.5-flash
+   
+   # 9Router (fallback)
+   ROUTER9_API_KEY=your_router9_api_key_here
+   ROUTER9_BASE_URL=http://127.0.0.1:20128/v1
+   ROUTER9_MODEL=nvidia/minimaxai/minimax-m2.7
+   
+   # JWT Secret (penting untuk produksi!)
+   JWT_SECRET=your_super_secret_jwt_key_here_min_32_chars
+   
+   # Default Bot Settings
+   SYSTEM_PROMPT=Kamu adalah AI assistant yang ramah dan profesional.
+   MAX_HISTORY_PER_USER=20
+   ```
 
-* Ramah
-* Natural
-* Tidak terlalu robotik
-* Bahasa Indonesia santai
-* Responsive
+4. **Jalankan aplikasi**
+   ```bash
+   npm start
+   ```
+   
+   Untuk development dengan auto-restart:
+   ```bash
+   npm run dev
+   ```
 
----
+5. **Buka di browser**
+   Kunjungi `http://localhost:3000` untuk melihat landing page.
 
-## 🧠 Memory per User
+## 🏗️ Struktur Proyek
 
-Setiap nomor WhatsApp memiliki memory sendiri.
+```
+wabot-ai-saas/
+├── public/                 # Frontend (HTML, CSS, JS)
+│   ├── index.html          # Landing page (SaaS marketing)
+│   ├── login.html          # Halaman login
+│   ├── signup.html         # Halaman daftar
+│   └── pages/              # Dashboard pages (setelah login)
+├── src/                    # Backend logic
+│   ├── database/           # Database service (SQLite)
+│   ├── handlers/           # Message handling
+│   ├── memory/             # Memory service (now DB-based)
+│   ├── services/           # Core services
+│   │   ├── ai.service.js           # AI orchestration (per-user)
+│   │   ├── auth.service.js         # User authentication
+│   │   ├── rag.service.js          # Knowledge retrieval (per-user)
+│   │   └── whatsapp.service.js     # Multi-tenant WhatsApp client
+│   ├── utils/              # Utilities (auth middleware, etc.)
+│   └── config/             # Configuration
+├── memories/               # (Legacy) Chat history JSON files (tidak lagi digunakan)
+├── .wwebjs_auth/           # WhatsApp session data (per-user)
+├── database.sqlite         # Main application database
+├── index.js                # Express server
+├── package.json            # Dependencies dan scripts
+└── README.md               # Ini
+```
 
-Bot dapat mengingat:
+## 🗄️ Basis Data
 
-* history percakapan
-* konteks sebelumnya
-* pertanyaan sebelumnya
+WaBot AI menggunakan SQLite untuk semua penyimpanan data:
 
-Disimpan otomatis ke:
+### Tabel Utama:
+- **users**: Informasi pengguna (email, password hash, rencana langganan)
+- **bot_settings**: Pengaturan bot per pengguna (nama, prompt, welcome message, max history)
+- **knowledge_base**: Basis pengetahuan per pengguna (informasi perusahaan dan produk)
+- **whatsapp_sessions**: Status koneksi WhatsApp per pengguna
+- **messages_log**: Riwayat chat lengkap untuk analisis dan pelatihan
 
+## 🔐 Keamanan
+
+- Password di-hash menggunakan bcrypt sebelum disimpan ke database
+- Token JWT digunakan untuk otentikasi API (expired in 30 hari)
+- Setiap koneksi WhatsApp menggunakan session terisolasi per pengguna
+- Tidak ada informasi sensitif yang disimpan di frontend
+- Variabel rahasia (seperti API Key) hanya ada di backend dan tidak pernah dikirim ke browser
+
+## 🌐 API Endpoints
+
+Semua endpoint yang dilindungi memerlukan header `Authorization: Bearer <jwt_token>`
+
+### Otentikasi
+- `POST /api/auth/signup` - Daftar akun baru
+- `POST /api/auth/login` - Mendapatkan token JWT
+- `GET /api/user/me` - Mendapatkan profil pengguna terkini
+
+### WhatsApp (per pengguna)
+- `POST /api/whatsapp/connect` - Memulai koneksi WhatsApp
+- `POST /api/whatsapp/disconnect` - Memutus koneksi WhatsApp
+- `GET /api/whatsapp/status` - Mendapatkan status koneksi (termasuk QR code)
+
+### Knowledge Base (per pengguna)
+- `GET /api/knowledge` - Mendapatkan informasi perusahaan dan produk
+- `POST /api/knowledge` - Mengupdate informasi perusahaan dan produk
+
+### Pengaturan (per pengguna)
+- `GET /api/settings` - Mendapatkan pengaturan bot
+- `POST /api/settings` - Mengupdate pengaturan bot
+
+### Statistik
+- `GET /api/stats` - Statistik global (jumlah pengguna, pesan, dll)
+
+### Real-time Updates
+- `GET /api/events` - Server-Sent Events untuk status koneksi dan update statistik
+
+## 🚀 Deployment
+
+### Untuk produksi:
+1. Pastikan variabel lingkungan diatur dengan benar (terutama `JWT_SECRET`)
+2. Gunakan process manager seperti PM2 atau Docker
+3. Pertimbangkan untuk menggunakan reverse proxy (nginx) untuk SSL
+4. Database SQLite akan otomatis dibuat pada first run
+
+### Contoh dengan PM2:
 ```bash
-memories/
+npm install -g pm2
+pm2 start index.js --name wabot-ai
+pm2 save
+pm2 startup
 ```
+
+## 📄 Lisensi
+
+Proyek ini dilisensikan di bawah MIT License - lihat file [LICENSE](LICENSE) untuk detail lebih lanjut.
+
+## 👨‍💻 Kontribusi
+
+Kontribusi selalu diterima! Silakan buat pull request atau laporkan issue.
+
+1. Fork repository
+2. Buat branch fitur (`git checkout -b fitur/amazing-feature`)
+3. Commit perubahan (`git commit -am 'Tambah fitur amazing'`)
+4. Push ke branch (`git push origin fitur/amazing-feature`)
+5. Buat Pull Request
 
 ---
 
-## 📚 RAG Knowledge Base
-
-Bot hanya menjawab berdasarkan data internal.
-
-Folder knowledge:
-
-```bash
-data/
-```
-
-Contoh:
-
-```bash
-data/
-├── company.txt
-├── faq.txt
-├── products.txt
-```
-
-Jika jawaban tidak ada di database:
-
-```text
-Maaf kak, informasi tersebut belum tersedia di database kami 🙏
-```
-
----
-
-## ⚡ Multi AI Provider via 9Router
-
-Support berbagai model AI:
-
-* Claude
-* GPT
-* Gemini
-* DeepSeek
-* GLM
-* MiniMax
-* Qwen
-* dll
-
-Contoh model:
-
-```env
-ROUTER9_MODEL=kr/claude-sonnet-4.5
-```
-
-atau:
-
-```env
-ROUTER9_MODEL=nvidia/minimaxai/minimax-m2.7
-```
-
----
-
-## 💬 WhatsApp Features
-
-✅ QR Login
-✅ Persistent Session
-✅ Auto Typing
-✅ Group Support
-✅ Private Chat Support
-✅ Commands
-✅ Auto Cleanup Memory
-
----
-
-# 📁 Project Structure
-
-```bash
-src/
-├── config/
-│   └── config.js
-│
-├── handlers/
-│   └── message.handler.js
-│
-├── memory/
-│   └── memory.service.js
-│
-├── services/
-│   ├── ai.service.js
-│   └── rag.service.js
-│
-└── utils/
-    └── helpers.js
-
-data/
-memories/
-index.js
-.env
-```
-
----
-
-# ⚙️ Installation
-
-## 1. Clone Repository
-
-```bash
-git clone https://github.com/Fattan-malva/whatsapp-ai-bot.git
-```
-
----
-
-## 2. Masuk Folder
-
-```bash
-cd whatsapp-ai-bot
-```
-
----
-
-## 3. Install Dependencies
-
-```bash
-npm install
-```
-
----
-
-# 📦 Dependencies
-
-```bash
-npm install whatsapp-web.js
-npm install qrcode-terminal
-npm install axios
-npm install dotenv
-npm install fs-extra
-```
-
----
-
-# 🔑 Environment Setup
-
-Buat file:
-
-```bash
-.env
-```
-
-Isi:
-
-```env
-# AI Provider (default = google)
-# Auto fallback to router9 if google fails
-AI_PROVIDER=google
-
-# Google AI Studio (default / primary)
-# Get API key from: https://aistudio.google.com/apikey
-GOOGLE_API_KEY=AIzaSyxxxxxxxxxxxxxxxx
-GOOGLE_MODEL=gemini-2.5-flash
-
-# 9Router (fallback)
-ROUTER9_API_KEY=sk-xxxxxxxx
-ROUTER9_BASE_URL=http://127.0.0.1:20128/v1
-ROUTER9_MODEL=kr/claude-sonnet-4.5
-
-MAX_HISTORY_PER_USER=20
-```
-
----
-
-# ⚡ Multi AI Provider
-
-Bot support 2 AI provider dengan sistem **auto fallback**:
-
-| Provider | Status | Fungsi |
-| -------- | ------ | ------ |
-| Google AI Studio (Gemini) | 🟢 **Default** | Primary AI |
-| 9Router | 🟡 **Fallback** | Backup jika Google gagal |
-
-Cara kerja:
-
-1. Bot coba request ke **Google AI Studio** dulu (default)
-2. Jika gagal (API key invalid, quota habis, error, dll)
-3. **Otomatis switch ke 9Router** tanpa user tahu
-4. History chat tetap nyambung
-
-Konfigurasi provider di `.env`:
-
-```env
-AI_PROVIDER=google   # default
-# AI_PROVIDER=router9  # jika ingin pakai 9router sebagai default
-```
-
-## 🔑 Google AI Studio
-
-Ambil API key dari:
-🔗 https://aistudio.google.com/apikey
-
-Model yang didukung:
-
-* `gemini-2.5-flash` (recommended, cepat & murah)
-* `gemini-2.5-pro` (lebih pintar)
-* `gemini-2.0-flash` (legacy)
-* dll
-
-```env
-GOOGLE_API_KEY=AIzaSy...
-GOOGLE_MODEL=gemini-2.5-flash
-```
-
-## 🔌 9Router (Fallback)
-
-Support berbagai model AI:
-
-* Claude
-* GPT
-* Gemini
-* DeepSeek
-* GLM
-* MiniMax
-* Qwen
-* dll
-
-```env
-ROUTER9_MODEL=kr/claude-sonnet-4.5
-```
-
-atau:
-
-```env
-ROUTER9_MODEL=nvidia/minimaxai/minimax-m2.7
-```
-
----
-
-# 🚀 Run Bot
-
-```bash
-npm start
-```
-
-QR akan muncul:
-
-```bash
-📱 Scan QR berikut:
-```
-
-Scan menggunakan WhatsApp.
-
----
-
-# 💬 Commands
-
-| Command   | Function         |
-| --------- | ---------------- |
-| `/help`   | Bantuan          |
-| `/ping`   | Cek bot          |
-| `/memory` | Statistik memory |
-| `/clear`  | Hapus memory     |
-
----
-
-# 🧠 RAG System
-
-Masukkan knowledge ke folder:
-
-```bash
-data/
-```
-
-Contoh:
-
-## `data/company.txt`
-
-```text
-Jam operasional:
-08:00 - 17:00 WIB
-
-Alamat:
-Jakarta Selatan
-```
-
----
-
-## Query
-
-User:
-
-```text
-jam operasional
-```
-
-Bot:
-
-```text
-Jam operasional kami:
-08:00 - 17:00 WIB 😊
-```
-
----
-
-# 🧹 Auto Memory Cleanup
-
-Bot otomatis menghapus memory lama:
-
-* lebih dari 7 hari
-* membersihkan cache
-* menjaga storage tetap ringan
-
----
-
-# 🔥 Recommended Models
-
-| Model                           | Use           |
-| ------------------------------- | ------------- |
-| `kr/claude-sonnet-4.5`          | Best quality  |
-| `kr/glm-5`                      | Cheap & smart |
-| `nvidia/minimaxai/minimax-m2.7` | Ultra cheap   |
-| `oc/deepseek-v4-flash-free`     | Free          |
-| `cu/gpt-5.3-codex`              | Coding        |
-
----
-
-# 🛠 Tech Stack
-
-* Node.js
-* whatsapp-web.js
-* 9Router
-* OpenAI Compatible API
-* Local RAG
-* JSON Memory Storage
-
----
-
-# 📸 Example
-
-## User
-
-```text
-halo
-```
-
-## Bot
-
-```text
-👋 Halo kak, selamat datang!
-
-Saya CS Assistant yang siap membantu 😊
-```
-
----
-
-# 🔐 Security
-
-✅ Local memory storage
-✅ No cloud database required
-✅ Self hosted
-✅ OpenAI compatible
-✅ API key via ENV
-
----
-
-# 📈 Future Features
-
-* [ ] Vector Database
-* [ ] Embedding Search
-* [ ] Voice Message AI
-* [ ] Image Understanding
-* [ ] Admin Dashboard
-* [ ] Multi Agent AI
-* [ ] LangChain Integration
-* [ ] PostgreSQL Memory
-* [ ] Streaming Response
-* [ ] Web Dashboard
-
----
-
-# ❤️ Support
-
-Jika project ini membantu:
-
-⭐ Star repository
-🍴 Fork repository
-🛠 Contribute
-
----
-
-# 📜 License
-
-MIT License
-
----
-
-<div align="center">
-
-### 🚀 Built with Node.js + WhatsApp + 9Router AI
-
-</div>
+**WaBot AI** - Membuat layanan pelanggan WhatsApp menjadi mudah, cerdas, dan terjangkau untuk semua bisnis.
