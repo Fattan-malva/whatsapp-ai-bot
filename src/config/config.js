@@ -1,4 +1,17 @@
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+
+// Load system prompt dari personality.txt jika ada
+let systemPrompt = process.env.SYSTEM_PROMPT;
+if (!systemPrompt) {
+    try {
+        const personalityPath = path.join(__dirname, '../data/personality.txt');
+        systemPrompt = fs.readFileSync(personalityPath, 'utf8').trim();
+    } catch (e) {
+        systemPrompt = 'Kamu adalah AI assistant yang ramah.';
+    }
+}
 
 module.exports = {
 
@@ -41,8 +54,6 @@ module.exports = {
                 process.env.MAX_HISTORY_PER_USER
             ) || 20,
 
-        systemPrompt:
-            process.env.SYSTEM_PROMPT ||
-            'Kamu adalah AI assistant yang ramah.'
+        systemPrompt
     }
 };

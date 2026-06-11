@@ -1,3 +1,32 @@
-Nama perusahaan: GoHome Malva
-Jam operasional: 24 jam
-Alamat: Jakarta, Cakung Barat
+Nama Perusahaan:
+B Fashion Hotel
+
+Alamat:
+Jl. Aranda No.1 1,
+RT.1/RW.1,
+Tj. Duren Selatan,
+Kecamatan Grogol Petamburan,
+Kota Jakarta Barat,
+Daerah Khusus Ibukota Jakarta 11470
+
+Tentang:
+B Fashion Hotel adalah hotel modern yang berlokasi di Jakarta Barat dan menyediakan layanan penginapan, makanan, minuman, serta berbagai fasilitas untuk kenyamanan tamu.
+
+Misi:
+Memberikan pengalaman menginap yang nyaman, modern, dan menyenangkan bagi setiap tamu.
+
+Nilai:
+- Ramah
+- Profesional
+- Cepat membantu
+- Mengutamakan kepuasan pelanggan
+
+Jam Operasional:
+24 Jam
+
+Target Pelanggan:
+- Wisatawan
+- Pelaku bisnis
+- Keluarga
+- Pasangan
+- Tamu lokal maupun internasional
