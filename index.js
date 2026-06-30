@@ -17,7 +17,19 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Initialize Database
-db.init();
+(async () => {
+    try {
+        await db.init();
+        console.log('✅ Database initialized');
+
+        app.listen(PORT, () => {
+            console.log(`🚀 Admin Dashboard running at http://localhost:${PORT}`);
+        });
+    } catch (error) {
+        console.error('❌ Failed to initialize database:', error);
+        process.exit(1);
+    }
+})();
 
 // SSE Clients
 let sseClients = [];
@@ -104,8 +116,8 @@ whatsappService.on('messageReceived', async ({ userId, message }) => {
 // API: Knowledge Base (user-scoped)
 app.get('/api/knowledge', authMiddleware, async (req, res) => {
     try {
-        const company = db.query('SELECT content FROM knowledge_base WHERE user_id = ? AND type = "company"', [req.userId])[0];
-        const product = db.query('SELECT content FROM knowledge_base WHERE user_id = ? AND type = "product"', [req.userId])[0];
+        const company = (await db.query('SELECT content FROM knowledge_base WHERE user_id = @userId AND doc_type = @doc_type', { userId: req.userId, doc_type: 'company' }))[0];
+        const product = (await db.query('SELECT content FROM knowledge_base WHERE user_id = @userId AND doc_type = @doc_type', { userId: req.userId, doc_type: 'product' }))[0];
         res.json({
             company: company?.content || '',
             product: product?.content || ''
@@ -120,19 +132,19 @@ app.post('/api/knowledge', authMiddleware, async (req, res) => {
         const { company, product } = req.body;
 
         // Upsert company
-        const existingCompany = db.query('SELECT id FROM knowledge_base WHERE user_id = ? AND type = "company"', [req.userId])[0];
+        const existingCompany = (await db.query('SELECT id FROM knowledge_base WHERE user_id = @userId AND doc_type = @doc_type', { userId: req.userId, doc_type: 'company' }))[0];
         if (existingCompany) {
-            db.run('UPDATE knowledge_base SET content = ? WHERE id = ?', [company, existingCompany.id]);
+            await db.run('UPDATE knowledge_base SET content = @content WHERE id = @id', { content: company, id: existingCompany.id });
         } else {
-            db.run('INSERT INTO knowledge_base (user_id, type, content) VALUES (?, ?, ?)', [req.userId, 'company', company]);
+            await db.run('INSERT INTO knowledge_base (user_id, doc_type, content) VALUES (@userId, @doc_type, @content)', { userId: req.userId, doc_type: 'company', content: company });
         }
 
         // Upsert product
-        const existingProduct = db.query('SELECT id FROM knowledge_base WHERE user_id = ? AND type = "product"', [req.userId])[0];
+        const existingProduct = (await db.query('SELECT id FROM knowledge_base WHERE user_id = @userId AND doc_type = @doc_type', { userId: req.userId, doc_type: 'product' }))[0];
         if (existingProduct) {
-            db.run('UPDATE knowledge_base SET content = ? WHERE id = ?', [product, existingProduct.id]);
+            await db.run('UPDATE knowledge_base SET content = @content WHERE id = @id', { content: product, id: existingProduct.id });
         } else {
-            db.run('INSERT INTO knowledge_base (user_id, type, content) VALUES (?, ?, ?)', [req.userId, 'product', product]);
+            await db.run('INSERT INTO knowledge_base (user_id, doc_type, content) VALUES (@userId, @doc_type, @content)', { userId: req.userId, doc_type: 'product', content: product });
         }
 
         res.json({ message: 'Knowledge base updated successfully' });
@@ -144,7 +156,7 @@ app.post('/api/knowledge', authMiddleware, async (req, res) => {
 // API: Settings (user-scoped)
 app.get('/api/settings', authMiddleware, async (req, res) => {
     try {
-        const settings = db.query('SELECT * FROM bot_settings WHERE user_id = ?', [req.userId])[0];
+        const settings = (await db.query('SELECT * FROM bot_settings WHERE user_id = @userId', { userId: req.userId }))[0];
         if (!settings) {
             return res.json({
                 bot_name: 'My AI Bot',
@@ -167,13 +179,13 @@ app.post('/api/settings', authMiddleware, async (req, res) => {
         const welcome_message = welcomeMessage || req.body.welcome_message;
         const max_history = maxHistoryPerUser || req.body.max_history;
 
-        const existing = db.query('SELECT user_id FROM bot_settings WHERE user_id = ?', [req.userId])[0];
+        const existing = (await db.query('SELECT user_id FROM bot_settings WHERE user_id = @userId', { userId: req.userId }))[0];
         if (existing) {
-            db.run('UPDATE bot_settings SET bot_name = ?, system_prompt = ?, welcome_message = ?, max_history = ? WHERE user_id = ?',
-                [bot_name, system_prompt, welcome_message, max_history, req.userId]);
+            await db.run('UPDATE bot_settings SET bot_name = @bot_name, system_prompt = @system_prompt, welcome_message = @welcome_message, max_history = @max_history WHERE user_id = @userId',
+                { bot_name, system_prompt, welcome_message, max_history, userId: req.userId });
         } else {
-            db.run('INSERT INTO bot_settings (user_id, bot_name, system_prompt, welcome_message, max_history) VALUES (?, ?, ?, ?, ?)',
-                [req.userId, bot_name, system_prompt, welcome_message, max_history]);
+            await db.run('INSERT INTO bot_settings (user_id, bot_name, system_prompt, welcome_message, max_history) VALUES (@userId, @bot_name, @system_prompt, @welcome_message, @max_history)',
+                { userId: req.userId, bot_name, system_prompt, welcome_message, max_history });
         }
         res.json({ message: 'Settings updated successfully' });
     } catch (error) {
@@ -184,9 +196,9 @@ app.post('/api/settings', authMiddleware, async (req, res) => {
 // API: Stats (admin overview — global stats)
 app.get('/api/stats', async (req, res) => {
     try {
-        const totalUsers = db.query('SELECT COUNT(*) as count FROM users')[0]?.count || 0;
-        const totalMessages = db.query('SELECT COUNT(*) as count FROM messages_log')[0]?.count || 0;
-        const totalActiveWA = db.query('SELECT COUNT(*) as count FROM whatsapp_sessions WHERE status = "connected"')[0]?.count || 0;
+        const totalUsers = (await db.query('SELECT COUNT(*) as count FROM users'))[0]?.count || 0;
+        const totalMessages = (await db.query('SELECT COUNT(*) as count FROM messages_log'))[0]?.count || 0;
+        const totalActiveWA = (await db.query('SELECT COUNT(*) as count FROM whatsapp_sessions WHERE status = @status', { status: 'connected' }))[0]?.count || 0;
 
         res.json({
             totalUsers,
@@ -255,9 +267,9 @@ app.get('/api/stats/recent-activity', async (req, res) => {
 // API: User Profile
 app.get('/api/user/me', authMiddleware, async (req, res) => {
     try {
-        const user = db.query('SELECT id, email, plan, created_at FROM users WHERE id = ?', [req.userId])[0];
+        const user = (await db.query('SELECT id, email, subscription_plan, created_at FROM users WHERE id = @userId', { userId: req.userId }))[0];
         if (!user) return res.status(404).json({ error: 'User not found' });
-        res.json(user);
+        res.json({ id: user.id, email: user.email, plan: user.subscription_plan, created_at: user.created_at });
     } catch (error) {
         res.status(500).json({ error: 'Failed to fetch profile' });
     }
@@ -313,36 +325,42 @@ app.get('/api/logs', authMiddleware, async (req, res) => {
     try {
         const { search = '', status = 'all', date = 'all', page = 1, limit = 50 } = req.query;
 
-        let whereClauses = ['user_id = ?'];
-        let params = [req.userId];
+        let whereClauses = ['user_id = @userId'];
+        let params = { userId: req.userId };
 
         if (search) {
-            whereClauses.push('(sender_number LIKE ? OR content LIKE ?)');
-            params.push(`%${search}%`, `%${search}%`);
+            whereClauses.push('(sender_number LIKE @search OR content LIKE @search2)');
+            params.search = `%${search}%`;
+            params.search2 = `%${search}%`;
         }
 
         const now = new Date();
         if (date === 'today') {
             const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-            whereClauses.push('timestamp >= ?');
-            params.push(start);
+            whereClauses.push('created_at >= @start');
+            params.start = start;
         } else if (date === '7d') {
             const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-            whereClauses.push('timestamp >= ?');
-            params.push(start);
+            whereClauses.push('created_at >= @start');
+            params.start = start;
         } else if (date === '30d') {
             const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-            whereClauses.push('timestamp >= ?');
-            params.push(start);
+            whereClauses.push('created_at >= @start');
+            params.start = start;
         }
 
         const offset = (parseInt(page) - 1) * parseInt(limit);
         const where = whereClauses.join(' AND ');
 
-        const total = db.query(`SELECT COUNT(*) as count FROM messages_log WHERE ${where}`, params)[0]?.count || 0;
-        const rows = db.query(
-            `SELECT id, sender_number, role, content, timestamp FROM messages_log WHERE ${where} ORDER BY timestamp DESC LIMIT ? OFFSET ?`,
-            [...params, parseInt(limit), offset]
+        const totalResult = await db.query(`SELECT COUNT(*) as count FROM messages_log WHERE ${where}`, params);
+        const total = totalResult[0]?.count || 0;
+
+        params.limit = parseInt(limit);
+        params.offset = offset;
+
+        const rows = await db.query(
+            `SELECT id, sender_number, msg_role, content, created_at FROM messages_log WHERE ${where} ORDER BY created_at DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+            params
         );
 
         const logs = rows.map(row => ({
@@ -350,9 +368,9 @@ app.get('/api/logs', authMiddleware, async (req, res) => {
             userName: row.sender_number || 'Unknown',
             phoneNumber: row.sender_number,
             message: row.content,
-            direction: row.role === 'assistant' ? 'outgoing' : 'incoming',
+            direction: row.msg_role === 'assistant' ? 'outgoing' : 'incoming',
             status: 'success',
-            timestamp: row.timestamp
+            timestamp: row.created_at
         }));
 
         res.json({ logs, total, page: parseInt(page), limit: parseInt(limit) });
@@ -364,7 +382,7 @@ app.get('/api/logs', authMiddleware, async (req, res) => {
 
 app.post('/api/logs/clear', authMiddleware, async (req, res) => {
     try {
-        db.run('DELETE FROM messages_log WHERE user_id = ?', [req.userId]);
+        await db.run('DELETE FROM messages_log WHERE user_id = @userId', { userId: req.userId });
         res.json({ message: 'All logs cleared successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to clear logs' });
@@ -408,8 +426,4 @@ app.post('/api/user/change-password', authMiddleware, async (req, res) => {
     } catch (error) {
         res.status(500).json({ error: 'Failed to change password' });
     }
-});
-
-app.listen(PORT, () => {
-    console.log(`🚀 Admin Dashboard running at http://localhost:${PORT}`);
 });

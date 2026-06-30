@@ -13,7 +13,7 @@ WaBot AI is a **SaaS platform** enabling users to create personalized WhatsApp A
 - **WhatsApp Integration**: Seamless connection via QR code scanning.
 - **Dashboard**: Centralized management for bot settings, knowledge base, and analytics.
 - **Authentication**: Secure user login/signup using JWT.
-- **Database**: Utilizes SQLite for efficient data storage (user info, settings, history, knowledge).
+- **Database**: Utilizes SQL Server for efficient data storage (user info, settings, history, knowledge).
 - **Payment Gateway**: Integrated Stripe for subscription management (Free, Pro, Enterprise).
 - **Real-time Updates**: SSE for connection status and dynamic data.
 
@@ -21,7 +21,7 @@ WaBot AI is a **SaaS platform** enabling users to create personalized WhatsApp A
 
 - **Backend**: Node.js, Express.js
 - **AI**: Google Gemini API, 9Router (OpenAI-compatible)
-- **Database**: SQLite (`better-sqlite3`)
+- **Database**: SQL Server (`mssql`)
 - **Authentication**: bcrypt, jsonwebtoken
 - **Payment**: Stripe API
 - **WhatsApp**: `whatsapp-web.js`
@@ -40,7 +40,7 @@ wabot-ai-saas/
 ├── src/
 │   ├── config/             # Environment variables and config
 │   ├── database/
-│   │   └── db.service.js   # SQLite database abstraction
+│   │   └── db.service.js   # SQL Server database abstraction
 │   ├── handlers/
 │   │   └── message.handler.js  # Handles incoming WhatsApp messages
 │   ├── memory/

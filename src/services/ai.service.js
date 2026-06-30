@@ -161,8 +161,8 @@ async function callAI(userId, userNumber, userMessage) {
         }
 
         // Save to per-user memory
-        await saveMemory(userId, userNumber, { role: 'user', content: userMessage });
-        await saveMemory(userId, userNumber, { role: 'assistant', content: aiResponse });
+        await saveMemory(userId, userNumber, { msg_role: 'user', content: userMessage });
+        await saveMemory(userId, userNumber, { msg_role: 'assistant', content: aiResponse });
 
         return aiResponse;
 

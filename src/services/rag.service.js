@@ -86,9 +86,9 @@ function scoreChunk(chunk, queryTokens, queryPhrases) {
 
 // Get user-specific knowledge base from DB
 async function getUserKnowledgeBase(userId) {
-    const knowledge = db.query(
-        'SELECT type, content FROM knowledge_base WHERE user_id = ?',
-        [userId]
+    const knowledge = await db.query(
+        'SELECT doc_type, content FROM knowledge_base WHERE user_id = @userId',
+        { userId }
     );
     return knowledge;
 }
@@ -131,7 +131,7 @@ async function searchRelevantContext(query, userId = null) {
             }
             // Add user knowledge
             for (const kb of userKnowledge) {
-                allContent.push(`[${kb.type}]\n${kb.content}`);
+                allContent.push(`[${kb.doc_type}]\n${kb.content}`);
             }
             return allContent.join('\n\n---\n\n');
         }
@@ -158,7 +158,7 @@ async function searchRelevantContext(query, userId = null) {
             for (const chunk of chunks) {
                 const score = scoreChunk(chunk, effectiveTokens, queryPhrases);
                 if (score > 0) {
-                    scoredChunks.push({ file: kb.type, chunk, score });
+                    scoredChunks.push({ file: kb.doc_type, chunk, score });
                 }
             }
         }
@@ -184,7 +184,7 @@ async function searchRelevantContext(query, userId = null) {
             allContent.push(`[${file}]\n${content}`);
         }
         for (const kb of userKnowledge) {
-            allContent.push(`[${kb.type}]\n${kb.content}`);
+            allContent.push(`[${kb.doc_type}]\n${kb.content}`);
         }
         return allContent.join('\n\n---\n\n');
 

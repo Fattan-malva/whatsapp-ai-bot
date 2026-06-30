@@ -9,8 +9,7 @@ class AuthService {
     async signup(email, password) {
         try {
             // Check if user exists
-            const user = db.get('users', email); // Note: this should be by email, a helper needed
-            const existingUser = db.query('SELECT * FROM users WHERE email = ?', [email])[0];
+            const existingUser = (await db.query('SELECT * FROM users WHERE email = @email', { email }))[0];
 
             if (existingUser) {
                 throw new Error('Email already registered');
@@ -18,17 +17,17 @@ class AuthService {
 
             const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-            const result = db.run(
-                'INSERT INTO users (email, password_hash) VALUES (?, ?)',
-                [email, passwordHash]
+            const result = await db.run(
+                'INSERT INTO users (email, password_hash) VALUES (@email, @password_hash)',
+                { email, password_hash: passwordHash }
             );
 
             const userId = result.lastInsertRowid;
 
             // Initialize default settings for the user
-            db.run(
-                'INSERT INTO bot_settings (user_id, bot_name, system_prompt, welcome_message) VALUES (?, ?, ?, ?)',
-                [userId, 'My AI Bot', 'You are a helpful assistant.', 'Halo kak! Ada yang bisa kami bantu?']
+            await db.run(
+                'INSERT INTO bot_settings (user_id, bot_name, system_prompt, welcome_message) VALUES (@userId, @bot_name, @system_prompt, @welcome_message)',
+                { userId, bot_name: 'My AI Bot', system_prompt: 'You are a helpful assistant.', welcome_message: 'Halo kak! Ada yang bisa kami bantu?' }
             );
 
             return { userId, email };
@@ -40,7 +39,7 @@ class AuthService {
 
     async login(email, password) {
         try {
-            const user = db.query('SELECT * FROM users WHERE email = ?', [email])[0];
+            const user = (await db.query('SELECT * FROM users WHERE email = @email', { email }))[0];
 
             if (!user) {
                 throw new Error('Invalid email or password');
@@ -57,7 +56,7 @@ class AuthService {
                 { expiresIn: '30d' }
             );
 
-            return { token, user: { id: user.id, email: user.email, plan: user.plan } };
+            return { token, user: { id: user.id, email: user.email, plan: user.subscription_plan } };
         } catch (error) {
             console.error('Login error:', error);
             throw error;

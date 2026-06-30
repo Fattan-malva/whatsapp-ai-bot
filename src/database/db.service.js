@@ -1,88 +1,147 @@
-const Database = require('better-sqlite3');
-const path = require('path');
-const fs = require('fs-extra');
+const sql = require('mssql');
 
-const DB_PATH = path.join(__dirname, '../../database.sqlite');
+const config = {
+    user: process.env.DB_USER || 'sa',
+    password: process.env.DB_PASSWORD || '',
+    server: process.env.DB_SERVER || 'localhost',
+    port: parseInt(process.env.DB_PORT) || 1433,
+    database: process.env.DB_NAME || 'wabot_ai',
+    options: {
+        encrypt: false, // set true for Azure SQL
+        trustServerCertificate: true // dev/test only
+    },
+    pool: {
+        max: 10,
+        min: 0,
+        idleTimeoutMillis: 30000
+    }
+};
 
 class DbService {
     constructor() {
-        this.db = null;
+        this.pool = null;
     }
 
-    init() {
+    async init() {
         try {
-            this.db = new Database(DB_PATH);
-            console.log('✅ Connected to SQLite database');
-            this.createTables();
+            this.pool = await sql.connect(config);
+            console.log('✅ Connected to SQL Server');
+            await this.createTables();
         } catch (error) {
             console.error('❌ Database connection failed:', error);
             throw error;
         }
     }
 
-    createTables() {
+    async createTables() {
         const schema = [
-            `CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                plan TEXT DEFAULT 'free',
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='users' AND xtype='U')
+            CREATE TABLE users (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                email NVARCHAR(255) UNIQUE NOT NULL,
+                password_hash NVARCHAR(255) NOT NULL,
+                subscription_plan NVARCHAR(50) DEFAULT 'free',
+                created_at DATETIME2 DEFAULT GETDATE()
             )`,
-            `CREATE TABLE IF NOT EXISTS bot_settings (
-                user_id INTEGER PRIMARY KEY,
-                bot_name TEXT,
-                system_prompt TEXT,
-                welcome_message TEXT,
-                max_history INTEGER DEFAULT 20,
+
+            `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='bot_settings' AND xtype='U')
+            CREATE TABLE bot_settings (
+                user_id INT PRIMARY KEY,
+                bot_name NVARCHAR(255),
+                system_prompt NVARCHAR(MAX),
+                welcome_message NVARCHAR(MAX),
+                max_history INT DEFAULT 20,
                 FOREIGN KEY (user_id) REFERENCES users(id)
             )`,
-            `CREATE TABLE IF NOT EXISTS knowledge_base (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                type TEXT CHECK(type IN ('company', 'product')),
-                content TEXT,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+            `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='knowledge_base' AND xtype='U')
+            CREATE TABLE knowledge_base (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                user_id INT NOT NULL,
+                doc_type NVARCHAR(50),
+                content NVARCHAR(MAX),
+                updated_at DATETIME2 DEFAULT GETDATE(),
                 FOREIGN KEY (user_id) REFERENCES users(id)
             )`,
-            `CREATE TABLE IF NOT EXISTS whatsapp_sessions (
-                user_id INTEGER PRIMARY KEY,
-                status TEXT DEFAULT 'disconnected',
-                last_seen DATETIME,
+
+            `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='whatsapp_sessions' AND xtype='U')
+            CREATE TABLE whatsapp_sessions (
+                user_id INT PRIMARY KEY,
+                status NVARCHAR(50) DEFAULT 'disconnected',
+                last_seen DATETIME2,
                 FOREIGN KEY (user_id) REFERENCES users(id)
             )`,
-            `CREATE TABLE IF NOT EXISTS messages_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                sender_number TEXT,
-                role TEXT,
-                content TEXT,
-                timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+            `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='messages_log' AND xtype='U')
+            CREATE TABLE messages_log (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                user_id INT NOT NULL,
+                sender_number NVARCHAR(50),
+                msg_role NVARCHAR(50),
+                content NVARCHAR(MAX),
+                created_at DATETIME2 DEFAULT GETDATE(),
                 FOREIGN KEY (user_id) REFERENCES users(id)
             )`
         ];
 
-        schema.forEach(sql => {
-            this.db.exec(sql);
-        });
+        for (const s of schema) {
+            await this.pool.request().query(s);
+        }
         console.log('✅ Database tables initialized');
     }
 
-    // Helper methods for common queries
-    get(table, id) {
-        return this.db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
+    // Run INSERT/UPDATE/DELETE, return { lastInsertRowid } for compat
+    async run(sqlStr, params = {}) {
+        const req = this.pool.request();
+        for (const [key, value] of Object.entries(params)) {
+            req.input(key, value);
+        }
+        const result = await req.query(sqlStr);
+
+        // Get last inserted ID if it was an INSERT
+        let lastInsertRowid = null;
+        if (result.recordset && result.recordset.length > 0) {
+            lastInsertRowid = result.recordset[0].inserted_id || result.recordset[0]?.id || null;
+        }
+        if (!lastInsertRowid && result.rowsAffected && result.rowsAffected[0] > 0) {
+            // Try to get identity via SCOPE_IDENTITY for INSERT statements
+            try {
+                const identityResult = await this.pool.request().query('SELECT SCOPE_IDENTITY() AS id');
+                lastInsertRowid = identityResult.recordset[0]?.id || null;
+            } catch (e) {
+                // Not an INSERT, ignore
+            }
+        }
+
+        return { lastInsertRowid, rowsAffected: result.rowsAffected?.[0] || 0 };
     }
 
-    all(table, where = '1=1', params = []) {
-        return this.db.prepare(`SELECT * FROM ${table} WHERE ${where}`).all(...params);
+    // Run SELECT queries, return array of rows
+    async query(sqlStr, params = {}) {
+        const req = this.pool.request();
+        for (const [key, value] of Object.entries(params)) {
+            req.input(key, value);
+        }
+        const result = await req.query(sqlStr);
+        return result.recordset || [];
     }
 
-    run(sql, params = []) {
-        return this.db.prepare(sql).run(...params);
+    // Get single row by ID
+    async get(table, id) {
+        const result = await this.pool.request()
+            .input('id', id)
+            .query(`SELECT * FROM ${table} WHERE id = @id`);
+        return result.recordset[0] || null;
     }
 
-    query(sql, params = []) {
-        return this.db.prepare(sql).all(...params);
+    // Get all rows with optional WHERE
+    async all(table, where = '1=1', params = {}) {
+        const req = this.pool.request();
+        for (const [key, value] of Object.entries(params)) {
+            req.input(key, value);
+        }
+        const result = await req.query(`SELECT * FROM ${table} WHERE ${where}`);
+        return result.recordset || [];
     }
 }
 

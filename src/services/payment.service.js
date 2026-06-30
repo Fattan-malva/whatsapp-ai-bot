@@ -4,7 +4,7 @@ const db = require('../database/db.service');
 class PaymentService {
     async createCheckoutSession(userId, planId) {
         try {
-            const user = db.query('SELECT email FROM users WHERE id = ?', [userId])[0];
+            const user = (await db.query('SELECT email FROM users WHERE id = @userId', { userId }))[0];
             if (!user) throw new Error('User not found');
 
             const plans = {
@@ -18,7 +18,7 @@ class PaymentService {
 
             if (plan.price === 0) {
                 // Update user plan to free
-                db.run('UPDATE users SET plan = ? WHERE id = ?', ['free', userId]);
+                await db.run('UPDATE users SET subscription_plan = @subscription_plan WHERE id = @userId', { subscription_plan: 'free', userId });
                 return { status: 'success', plan: 'free' };
             }
 
@@ -74,7 +74,7 @@ class PaymentService {
 
     async handleCheckoutComplete(session) {
         try {
-            const user = db.query('SELECT id FROM users WHERE email = ?', [session.customer_email])[0];
+            const user = (await db.query('SELECT id FROM users WHERE email = @email', { email: session.customer_email }))[0];
             if (!user) return;
 
             // Extract plan from product name
@@ -85,7 +85,7 @@ class PaymentService {
                 if (productName.includes('Pro')) planName = 'pro';
             }
 
-            db.run('UPDATE users SET plan = ? WHERE id = ?', [planName, user.id]);
+            await db.run('UPDATE users SET subscription_plan = @subscription_plan WHERE id = @userId', { subscription_plan: planName, userId: user.id });
             console.log(`✅ User ${user.id} upgraded to ${planName} plan`);
         } catch (error) {
             console.error('Checkout complete error:', error);
@@ -100,9 +100,9 @@ class PaymentService {
     async handleSubscriptionCancel(subscription) {
         try {
             // Revert user to free plan when subscription is cancelled
-            const user = db.query('SELECT id FROM users WHERE email = (SELECT email FROM users LIMIT 1)')[0];
+            const user = (await db.query('SELECT id FROM users WHERE email = @email', { email: subscription.customer_email }))[0];
             if (user) {
-                db.run('UPDATE users SET plan = ? WHERE id = ?', ['free', user.id]);
+                await db.run('UPDATE users SET plan = @plan WHERE id = @userId', { plan: 'free', userId: user.id });
                 console.log(`✅ User ${user.id} downgraded to free plan`);
             }
         } catch (error) {
@@ -112,7 +112,7 @@ class PaymentService {
 
     async getPortalSession(userId) {
         try {
-            const user = db.query('SELECT email FROM users WHERE id = ?', [userId])[0];
+            const user = (await db.query('SELECT email FROM users WHERE id = @userId', { userId }))[0];
             if (!user) throw new Error('User not found');
 
             const session = await stripe.billingPortal.sessions.create({
