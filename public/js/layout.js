@@ -15,11 +15,15 @@ const Layout = {
 
     await this.loadUserProfile();
 
-    this.setupGlobalSSE();
-
+    // Poll WA status every 30s
     API.getWhatsAppStatus()
       .then((data) => this.updateHeaderStatus(data.status))
       .catch(() => {});
+    setInterval(() => {
+      API.getWhatsAppStatus()
+        .then((data) => this.updateHeaderStatus(data.status))
+        .catch(() => {});
+    }, 30000);
   },
   async loadUserProfile() {
     try {
@@ -197,30 +201,15 @@ const Layout = {
     }
   },
 
-  setupGlobalSSE() {
-    if (!window.EventSource) return;
-
-    const es = new EventSource("/api/events");
-
-    es.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.event === "statusChange") {
-          this.updateHeaderStatus(data.status);
-        }
-      } catch (e) {
-        // ignore parse errors
-      }
-    };
-
-    es.onerror = () => {
-      es.close();
-    };
+  handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/login.html";
   },
 };
 
-function handleLogout() {
+window.handleLogout = function() {
   localStorage.removeItem("token");
   localStorage.removeItem("user");
   window.location.href = "/login.html";
-}
+};

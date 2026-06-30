@@ -1,3 +1,4 @@
+require('dotenv').config();
 const sql = require('mssql');
 
 const config = {
@@ -96,21 +97,15 @@ class DbService {
         for (const [key, value] of Object.entries(params)) {
             req.input(key, value);
         }
-        const result = await req.query(sqlStr);
+        // Append identity capture for INSERT statements
+        const queryStr = sqlStr.trim().toUpperCase().startsWith('INSERT')
+            ? sqlStr + '; SELECT SCOPE_IDENTITY() AS id'
+            : sqlStr;
+        const result = await req.query(queryStr);
 
-        // Get last inserted ID if it was an INSERT
         let lastInsertRowid = null;
         if (result.recordset && result.recordset.length > 0) {
-            lastInsertRowid = result.recordset[0].inserted_id || result.recordset[0]?.id || null;
-        }
-        if (!lastInsertRowid && result.rowsAffected && result.rowsAffected[0] > 0) {
-            // Try to get identity via SCOPE_IDENTITY for INSERT statements
-            try {
-                const identityResult = await this.pool.request().query('SELECT SCOPE_IDENTITY() AS id');
-                lastInsertRowid = identityResult.recordset[0]?.id || null;
-            } catch (e) {
-                // Not an INSERT, ignore
-            }
+            lastInsertRowid = result.recordset[0].id;
         }
 
         return { lastInsertRowid, rowsAffected: result.rowsAffected?.[0] || 0 };

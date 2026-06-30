@@ -44,34 +44,13 @@
                             <label class="text-xs font-medium text-[var(--color-text-muted)]">Search:</label>
                             <div class="relative flex-1 max-w-xs">
                                 <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]"></i>
-                                <input type="text"
-                                    id="log-search"
-                                    placeholder="Search by user name or phone..."
+                                <input type="text" id="log-search"
+                                    placeholder="Search messages or numbers..."
                                     class="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--color-border)]
                                            focus:ring-2 focus:ring-[var(--color-primary-light)]
                                            focus:border-[var(--color-primary)] outline-none transition-all
                                            bg-[var(--color-card)] text-[var(--color-text)] text-sm">
                             </div>
-                        </div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <label class="text-xs font-medium text-[var(--color-text-muted)]">Status:</label>
-                            <select id="filter-status" class="text-sm px-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]">
-                                <option value="all">All Status</option>
-                                <option value="success">Success</option>
-                                <option value="pending">Pending</option>
-                                <option value="failed">Failed</option>
-                            </select>
-                            <label class="text-xs font-medium text-[var(--color-text-muted)]">Date:</label>
-                            <select id="filter-date" class="text-sm px-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]">
-                                <option value="all">All Time</option>
-                                <option value="today">Today</option>
-                                <option value="7d">Last 7 Days</option>
-                                <option value="30d">Last 30 Days</option>
-                            </select>
-                            <button id="btn-export" class="btn-secondary px-3 py-2 rounded-lg text-sm flex items-center gap-2">
-                                <i data-lucide="download" class="w-4 h-4"></i>
-                                Export
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -84,15 +63,13 @@
                                 <tr>
                                     <th class="px-4 md:px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">User</th>
                                     <th class="px-4 md:px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Message</th>
-                                    <th class="px-4 md:px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Status</th>
                                     <th class="px-4 md:px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Time</th>
-                                    <th class="px-4 md:px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)] text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="logs-body" class="divide-y divide-[var(--color-border)]">
                                 <!-- Logs will be injected here -->
                                 <tr>
-                                    <td colspan="5" class="px-4 md:px-6 py-16 text-center text-[var(--color-text-muted)]">
+                                    <td colspan="3" class="px-4 md:px-6 py-16 text-center text-[var(--color-text-muted)]">
                                         <div class="flex flex-col items-center justify-center">
                                             <div class="w-16 h-16 bg-[var(--color-bg-alt)] rounded-2xl flex items-center justify-center mb-4">
                                                 <i data-lucide="message-square" class="w-8 h-8 text-[var(--color-text-muted)] opacity-30"></i>

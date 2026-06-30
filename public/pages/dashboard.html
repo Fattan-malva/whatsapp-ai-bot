@@ -104,53 +104,24 @@
                         </div>
                     </div>
 
-                    <!-- Charts Section -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-                        <div class="card-saas p-5 md:p-8" data-aos="fade-up" data-aos-delay="300">
-                            <div class="flex items-center justify-between mb-6">
-                                <div>
-                                    <h3 class="text-lg font-bold text-[var(--color-text)]">Traffic Overview</h3>
-                                    <p class="text-xs text-[var(--color-text-muted)] mt-0.5">Messages handled over time</p>
-                                </div>
-                                <select id="traffic-range" class="text-xs px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]">
-                                    <option value="7d">7 Days</option>
-                                    <option value="30d" selected>30 Days</option>
-                                    <option value="90d">90 Days</option>
-                                </select>
-                            </div>
-                            <div id="traffic-chart" class="h-72 md:h-80"></div>
+                    <!-- Quick actions -->
+                    <div class="card-saas p-5 md:p-8" data-aos="fade-up" data-aos-delay="300">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-[var(--color-text)]">Quick Actions</h3>
                         </div>
-                        <div class="card-saas p-5 md:p-8" data-aos="fade-up" data-aos-delay="400">
-                            <div class="flex items-center justify-between mb-6">
-                                <div>
-                                    <h3 class="text-lg font-bold text-[var(--color-text)]">Response Time</h3>
-                                    <p class="text-xs text-[var(--color-text-muted)] mt-0.5">Average response latency</p>
-                                </div>
-                                <select id="response-range" class="text-xs px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]">
-                                    <option value="7d">7 Days</option>
-                                    <option value="30d" selected>30 Days</option>
-                                    <option value="90d">90 Days</option>
-                                </select>
-                            </div>
-                            <div id="response-chart" class="h-72 md:h-80"></div>
-                        </div>
-                    </div>
-
-                    <!-- Recent Activity -->
-                    <div class="card-saas p-5 md:p-8" data-aos="fade-up" data-aos-delay="500">
-                        <div class="flex items-center justify-between mb-6">
-                            <div>
-                                <h3 class="text-lg font-bold text-[var(--color-text)]">Recent Activity</h3>
-                                <p class="text-xs text-[var(--color-text-muted)] mt-0.5">Latest conversations in real-time</p>
-                            </div>
-                            <span id="activity-badge" class="badge badge-info hidden">0 new</span>
-                        </div>
-                        <div id="activity-list" class="space-y-3">
-                            <div class="flex flex-col items-center justify-center py-12 text-[var(--color-text-muted)]">
-                                <i data-lucide="inbox" class="w-10 h-10 mb-3 opacity-30"></i>
-                                <p class="text-sm font-medium">No recent activity</p>
-                                <p class="text-xs mt-1">Activity will appear here when users start chatting</p>
-                            </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <a href="/pages/knowledge.html" class="p-4 rounded-xl bg-[var(--color-bg-alt)] hover:bg-[var(--color-primary-light)] transition-colors text-center">
+                                <i data-lucide="book-open" class="w-6 h-6 mx-auto mb-2 text-[var(--color-primary)]"></i>
+                                <p class="text-sm font-medium">Edit Knowledge Base</p>
+                            </a>
+                            <a href="/pages/settings.html" class="p-4 rounded-xl bg-[var(--color-bg-alt)] hover:bg-[var(--color-primary-light)] transition-colors text-center">
+                                <i data-lucide="settings" class="w-6 h-6 mx-auto mb-2 text-[var(--color-primary)]"></i>
+                                <p class="text-sm font-medium">Bot Settings</p>
+                            </a>
+                            <a href="/pages/logs.html" class="p-4 rounded-xl bg-[var(--color-bg-alt)] hover:bg-[var(--color-primary-light)] transition-colors text-center">
+                                <i data-lucide="message-square" class="w-6 h-6 mx-auto mb-2 text-[var(--color-primary)]"></i>
+                                <p class="text-sm font-medium">View Chat Logs</p>
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -185,7 +156,6 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/ui.js"></script>

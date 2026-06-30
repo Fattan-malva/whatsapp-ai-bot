@@ -14,7 +14,6 @@ const API = {
             }
         });
 
-        // Handle HTTP errors
         if (!res.ok) {
             if (res.status === 401) {
                 localStorage.removeItem('token');
@@ -22,39 +21,26 @@ const API = {
                 window.location.href = '/login.html';
                 throw new Error('Sesi berakhir, silakan login ulang');
             }
-            // Try to get error message from response
             let errorMessage = `HTTP ${res.status}`;
             try {
                 const errorData = await res.json();
                 errorMessage = errorData.error || errorMessage;
             } catch (e) {
-                // If not JSON, use text or status text
                 errorMessage = await res.text() || res.statusText || errorMessage;
             }
             throw new Error(errorMessage);
         }
 
-        // Parse JSON response
         try {
             return await res.json();
         } catch (e) {
-            // This shouldn't happen for successful responses from our API,
-            // but if it does, return text
             return await res.text();
         }
     },
 
     // Auth
     async getProfile() {
-        try {
-            const res = await fetch('/api/user/me', {
-                headers: this.getAuthHeaders()
-            });
-            if (!res.ok) throw new Error('Not authenticated');
-            return res.json();
-        } catch {
-            return null;
-        }
+        return this.request('/api/user/me');
     },
 
     // Stats
@@ -62,7 +48,7 @@ const API = {
         return this.request('/api/stats');
     },
 
-    // Knowledge Base (user-scoped)
+    // Knowledge Base
     async getKnowledge() {
         return this.request('/api/knowledge');
     },
@@ -74,7 +60,7 @@ const API = {
         });
     },
 
-    // Settings (user-scoped)
+    // Settings
     async getSettings() {
         return this.request('/api/settings');
     },
@@ -86,7 +72,7 @@ const API = {
         });
     },
 
-    // WhatsApp (user-scoped)
+    // WhatsApp
     async connectWhatsApp() {
         return this.request('/api/whatsapp/connect', { method: 'POST' });
     },
@@ -107,57 +93,12 @@ const API = {
         });
     },
 
-    async getPortalSession() {
-        return this.request('/api/payment/portal');
-    },
-
-    // 📊 Dashboard
-    async getTrafficData(range = '30d') {
-        return this.request(`/api/stats/traffic?range=${range}`);
-    },
-
-    async getResponseTimeData(range = '30d') {
-        return this.request(`/api/stats/response-time?range=${range}`);
-    },
-
-    async getRecentActivity() {
-        return this.request('/api/stats/recent-activity');
-    },
-
-    // 👤 User Profile
-    async getProfile() {
-        return this.request('/api/user/me');
-    },
-
-    async updateProfile(profileData) {
-        return this.request('/api/user/me', {
-            method: 'PUT',
-            body: JSON.stringify(profileData)
-        });
-    },
-
-    async changePassword(currentPassword, newPassword) {
-        return this.request('/api/user/change-password', {
-            method: 'POST',
-            body: JSON.stringify({ currentPassword, newPassword })
-        });
-    },
-
-    // 📋 Logs
+    // Logs
     async getLogs(params = '') {
         return this.request(`/api/logs?${params}`);
     },
 
     async clearLogs() {
         return this.request('/api/logs/clear', { method: 'POST' });
-    },
-
-    async exportLogs() {
-        return this.request('/api/logs/export');
-    },
-
-    // 💡 Knowledge Base Suggestions
-    async getKnowledgeSuggestions() {
-        return this.request('/api/knowledge/suggestions');
     }
 };

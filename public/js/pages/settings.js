@@ -41,10 +41,10 @@ function initCreativitySlider() {
 async function loadSettings() {
     try {
         const settings = await API.getSettings();
-        document.getElementById('set-botName').value = settings.botName || '';
-        document.getElementById('set-systemPrompt').value = settings.systemPrompt || '';
-        document.getElementById('set-welcomeMessage').value = settings.welcomeMessage || '';
-        document.getElementById('set-maxHistory').value = settings.maxHistoryPerUser || 10;
+        document.getElementById('set-botName').value = settings.bot_name || '';
+        document.getElementById('set-systemPrompt').value = settings.system_prompt || '';
+        document.getElementById('set-welcomeMessage').value = settings.welcome_message || '';
+        document.getElementById('set-maxHistory').value = settings.max_history || 10;
         document.getElementById('set-creativity').value = settings.creativity || 70;
         document.getElementById('creativity-value').textContent = settings.creativity || 70;
 
