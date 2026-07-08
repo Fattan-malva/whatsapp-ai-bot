@@ -1,6 +1,0 @@
-{
-    "botName": "GoHome Malva",
-    "systemPrompt": "Kamu adalah AI assistant yang ramah.",
-    "welcomeMessage": "👋 Halo kak, selamat datang!\n\nSaya CS Assistant yang siap membantu 😊\n\n📌 Menu Bantuan:\n• Ketik pertanyaan langsung\n• /ping → cek bot\n• /clear → hapus memory chat\n\nContoh:\n• jam operasional\n• daftar produk\n• alamat kantor\n\nSilakan tanyakan apa yang ingin kakak ketahui 🙏",
-    "maxHistoryPerUser": 20
-}

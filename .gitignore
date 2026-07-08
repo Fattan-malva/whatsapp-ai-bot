@@ -3,4 +3,8 @@
 .wwebjs_cache
 node_modules
 memories
+.next/
+*.tsbuildinfo
+database.sqlite
+.vscode/
 
